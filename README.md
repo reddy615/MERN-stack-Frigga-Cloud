@@ -1,70 +1,96 @@
 # DevTrack – Developer Task & Issue Management Platform
 
-DevTrack is a full-stack MERN application for organizing developer work into
-projects and tasks. It includes authenticated user access, project and task
-CRUD, dashboard statistics, responsive React pages, backend security controls,
-and automated backend/frontend tests.
+DevTrack is a full-stack MERN application for organizing development work.
+It provides authenticated project management, task tracking, dashboard
+analytics, and responsive React interfaces.
 
-## Problem Statement
+## 1. Project Overview
 
-Development teams need a simple, focused workspace to:
+DevTrack helps a signed-in user:
 
-- Create and organize projects.
-- Track tasks, statuses, priorities, and due dates.
-- Keep project and task data isolated by authenticated user.
-- View a quick summary of project and task workload.
+- Create and manage projects.
+- Create, update, search, filter, and delete tasks.
+- Track task statuses, priorities, and due dates.
+- Monitor project and task statistics through a dashboard.
+- Keep project/task data isolated to the authenticated user.
 
-DevTrack provides this initial Phase 2-4 backend and Phase 3 frontend
-foundation without implementing authentication providers, project/task
-collaboration, or dashboard-level task management beyond the documented
-features.
+The repository contains independent frontend and backend npm projects.
 
-## Key Features
+## 2. Problem Statement
 
-- User registration and login with bcrypt password hashing.
-- JWT authentication and protected API routes.
-- Authenticated project CRUD with search and status filtering.
-- Authenticated task CRUD under owned projects.
-- Task search, status filtering, and priority filtering.
-- Dashboard statistics for projects, task statuses, priorities, and deadlines.
-- Responsive React pages for authentication, dashboard, projects, and tasks.
-- Loading, empty, error, retry, and success states.
-- Accessible form labels, dialogs, keyboard handling, and focus restoration.
-- MongoDB transactions for project deletion and associated task deletion.
-- Helmet security headers and a 10 KB JSON request body limit.
-- Automated backend tests with Node's test runner and Supertest.
-- Automated frontend tests with Vitest and React Testing Library.
+Development work can become difficult to organize when projects and tasks are
+tracked across disconnected tools. DevTrack provides one authenticated
+workspace for project organization, task progress, deadlines, and workload
+overview.
 
-## Technology Stack
+## 3. Features and Functionality
 
-### Frontend
+### Authentication
 
-- React 19
-- Vite 8
-- React Router 7
-- Tailwind CSS 4
-- Axios
-- Recharts
-- Vitest
-- React Testing Library
-- `@testing-library/user-event`
-- jsdom
+- User registration and login.
+- bcrypt password hashing.
+- JWT bearer-token authentication.
+- Authenticated user retrieval through `/api/auth/me`.
+- Protected frontend routes.
+- Public-only login and registration routes.
+- Logout with local token removal.
 
-### Backend
+### Project Management
 
-- Node.js with ES modules
-- Express 5
-- Mongoose 9
-- MongoDB
-- bcrypt
-- jsonwebtoken
-- dotenv
-- cors
-- Helmet
-- Supertest
-- Node.js built-in test runner
+- Create projects.
+- List projects belonging to the authenticated user.
+- Get, update, and delete an owned project.
+- Search project name and description.
+- Filter projects by status.
+- Prevent project ownership changes through request bodies.
 
-## Application Architecture
+### Task Management
+
+- Create tasks inside an owned project.
+- List tasks for a selected project.
+- Get, update, and delete accessible tasks.
+- Search task title and description.
+- Filter by status and priority.
+- Track due dates.
+- Prevent task ownership or project reassignment through request bodies.
+
+### Dashboard
+
+- Project totals by status.
+- Task totals by status.
+- Task totals by priority.
+- Overdue task count.
+- Tasks due within the next seven days.
+- Task status, task priority, and project status charts.
+- Loading, empty, error, and retry states.
+
+### Additional Features
+
+- Responsive desktop, tablet, and mobile layouts.
+- Accessible form labels and dialogs.
+- Dialog Escape handling and focus restoration.
+- Centralized backend error handling.
+- Helmet security headers.
+- JSON request body size limit.
+- MongoDB transaction-based project deletion.
+
+## 4. Technologies Used
+
+| Category | Technologies |
+|---|---|
+| Frontend | React 19, Vite 8, React Router 7 |
+| Styling | Tailwind CSS 4 |
+| API client | Axios |
+| Charts | Recharts |
+| Backend | Node.js ES modules, Express 5 |
+| Database | MongoDB, Mongoose 9 |
+| Authentication | JWT, bcrypt |
+| Security | Helmet, CORS, environment variables |
+| Backend tests | Node.js `node:test`, Supertest |
+| Frontend tests | Vitest, React Testing Library, user-event, jsdom |
+| Version control | Git, GitHub |
+
+## 5. Application Architecture
 
 ```mermaid
 flowchart LR
@@ -89,12 +115,25 @@ flowchart LR
     end
 ```
 
-The frontend uses the authenticated Axios client for API calls. Express routes
-apply authentication middleware before project, task, and dashboard
-controllers. Controllers use Mongoose models for MongoDB access. JWT creation
-and verification are isolated in `server/src/services/tokenService.js`.
+### Backend Architecture
 
-## Project Folder Structure
+- `server/src/models/`: Mongoose schemas.
+- `server/src/controllers/`: Request and business logic.
+- `server/src/routes/`: Express route definitions.
+- `server/src/middleware/`: Authentication and error handling.
+- `server/src/services/`: JWT creation and verification.
+- `server/src/config/`: MongoDB connection.
+
+### Frontend Architecture
+
+- `client/src/pages/`: Route-level screens.
+- `client/src/components/`: Reusable UI and domain components.
+- `client/src/context/`: Authentication context.
+- `client/src/hooks/`: Reusable hooks.
+- `client/src/services/`: Axios API client and API helpers.
+- `client/src/test/`: Vitest/Testing Library tests.
+
+## 6. Project Structure
 
 ```text
 devtrack/
@@ -137,19 +176,19 @@ devtrack/
 └── README.md
 ```
 
-The repository is not a monorepo package manager. The root scripts invoke the
-independent `client` and `server` npm projects.
+The root package is a command wrapper for the independent frontend and backend
+npm projects.
 
-## Backend API Documentation
+## 7. API Endpoints
 
-All API paths are relative to the configured backend base URL, normally
+All endpoints are relative to the backend API base URL, normally
 `http://localhost:5000/api`.
 
 ### Health
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---:|---|
-| GET | `/api/health` | No | Returns API health status |
+| Method | Endpoint | Authentication | Purpose |
+|---|---|---|---|
+| GET | `/api/health` | Not required | Return API health status |
 
 Response:
 
@@ -162,11 +201,11 @@ Response:
 
 ### Authentication
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---:|---|
-| POST | `/api/auth/register` | No | Register a user |
-| POST | `/api/auth/login` | No | Login and receive a JWT |
-| GET | `/api/auth/me` | Bearer JWT | Return the current safe user object |
+| Method | Endpoint | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/register` | Not required | Register a user |
+| POST | `/api/auth/login` | Not required | Login and return a JWT |
+| GET | `/api/auth/me` | Bearer JWT | Return current safe user |
 
 Registration body:
 
@@ -181,10 +220,10 @@ Registration body:
 Registration:
 
 - Requires name, email, and password.
-- Normalizes email to lowercase and trims it.
-- Rejects duplicate email addresses with `409`.
-- Ignores any requested admin role and creates a `user`.
-- Returns `{ "user": ... }` without a password.
+- Trims and lowercases email.
+- Rejects duplicate email with `409`.
+- Ignores a requested `admin` role and creates `user`.
+- Returns a safe user object without password.
 
 Login body:
 
@@ -195,7 +234,7 @@ Login body:
 }
 ```
 
-Login returns:
+Login response:
 
 ```json
 {
@@ -209,7 +248,7 @@ Login returns:
 }
 ```
 
-Incorrect email or password returns the generic `401` error
+Incorrect email/password returns the generic `401` error
 `Invalid email or password`.
 
 ### Projects
@@ -234,7 +273,7 @@ Create/update body:
 }
 ```
 
-Allowed project statuses:
+Allowed statuses:
 
 - `active`
 - `completed`
@@ -242,10 +281,10 @@ Allowed project statuses:
 
 List query parameters:
 
-- `search`: searches name and description.
+- `search`: searches project name and description.
 - `status`: filters by project status.
 
-The API response structures are:
+Response shapes:
 
 ```json
 { "project": { ... } }
@@ -259,8 +298,7 @@ The API response structures are:
 { "message": "Project deleted successfully" }
 ```
 
-The owner is always taken from the authenticated user. Client-supplied owner
-IDs are ignored.
+The owner comes from the authenticated user. A client-supplied owner is ignored.
 
 ### Tasks
 
@@ -286,7 +324,7 @@ Create/update body:
 }
 ```
 
-Allowed task statuses:
+Allowed statuses:
 
 - `todo`
 - `in-progress`
@@ -300,11 +338,11 @@ Allowed priorities:
 
 Task-list query parameters:
 
-- `search`: searches title and description.
-- `status`: filters by task status.
-- `priority`: filters by task priority.
+- `search`: searches task title and description.
+- `status`: filters task status.
+- `priority`: filters task priority.
 
-Task responses use:
+Response shapes:
 
 ```json
 { "task": { ... } }
@@ -318,13 +356,13 @@ Task responses use:
 { "message": "Task deleted successfully" }
 ```
 
-Project and owner fields supplied in task request bodies are ignored. Task
-updates cannot move a task to another project.
+Task owner/project fields supplied in request bodies are ignored. Task updates
+cannot move a task to another project.
 
 ### Dashboard
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---:|---|
+| Method | Endpoint | Authentication | Purpose |
+|---|---|---|---|
 | GET | `/api/dashboard/stats` | Bearer JWT | Return authenticated-user statistics |
 
 Response:
@@ -354,14 +392,12 @@ Response:
 ```
 
 Overdue tasks have a due date earlier than the current time and are not
-completed. Due-soon tasks have a due date from now through the next seven days
-and are not completed.
+completed. Due-soon tasks have a due date from now through seven days and are
+not completed.
 
-## Database Models and Relationships
+## 8. Database Models and Relationships
 
 ### User
-
-Fields:
 
 - `name`: required, trimmed string.
 - `email`: required, unique, lowercase, trimmed string.
@@ -369,12 +405,10 @@ Fields:
 - `role`: `user` or `admin`, default `user`.
 - Mongoose timestamps.
 
-Passwords are hashed with bcrypt before save. The model provides
-`comparePassword()` for login.
+The password is hashed with bcrypt before save. `comparePassword()` verifies
+login passwords.
 
 ### Project
-
-Fields:
 
 - `name`: required, trimmed string.
 - `description`: optional, trimmed string.
@@ -383,8 +417,6 @@ Fields:
 - Mongoose timestamps.
 
 ### Task
-
-Fields:
 
 - `title`: required, trimmed string.
 - `description`: optional, trimmed string.
@@ -403,89 +435,91 @@ User 1 ─── many Tasks
 Project 1 ─── many Tasks
 ```
 
-The Task model includes compound indexes for project/owner/status and
-project/owner/createdAt.
-
-## Authentication and Authorization
+## 9. Authentication and Authorization
 
 - JWTs are signed with `JWT_SECRET`.
-- JWT lifetime is read from `JWT_EXPIRES_IN`.
+- JWT lifetime comes from `JWT_EXPIRES_IN`.
 - Protected routes require `Authorization: Bearer <jwt>`.
 - Authentication middleware verifies the JWT and loads the current User.
-- Missing, malformed, invalid, and expired tokens receive `401`.
-- Project queries include the authenticated owner.
-- Task access verifies task owner and associated project owner.
+- Missing, malformed, invalid, and expired tokens return `401`.
+- Project and task queries include authenticated ownership.
 - Cross-user project/task access returns `404`.
 - Registration cannot assign `admin`.
 - Password hashes are excluded from normal queries and serialized responses.
 
-## Input Validation and Error Handling
+## 10. Validation, Security and Error Handling
 
-- Registration validates name, email, password type, and password length.
+### Validation
+
+- Registration validates name, email, password type, and minimum password length.
 - Login validates email/password types and normalizes email.
-- Project creation requires a non-empty name.
-- Project updates reject empty updates and invalid status values.
-- Task creation requires a non-empty title.
-- Task updates reject empty updates, invalid status/priority, and invalid dates.
+- Projects require a non-empty name and valid status.
+- Tasks require a non-empty title and valid status/priority/due date.
 - MongoDB ObjectIds are validated before queries.
-- Duplicate email registration returns `409`.
-- Validation errors return `400`.
-- Missing resources return `404`.
-- Authentication failures return `401`.
-- Unexpected server errors return a generic `500` response without stack traces.
-- A centralized Express error handler produces JSON errors.
-- JSON request bodies are limited to 10 KB.
+- Empty update bodies are rejected.
 
-## Security Implementations
+### Error Handling
 
-- bcrypt password hashing with 12 salt rounds.
+- Duplicate email: `409`.
+- Validation errors: `400`.
+- Missing resources: `404`.
+- Authentication failures: `401`.
+- Unexpected server errors: generic `500`.
+- The centralized error handler returns JSON and hides internal stack details.
+
+### Security
+
+- bcrypt password hashing.
 - Password field uses `select: false`.
 - JWT secret and expiration are environment-driven.
-- Bearer-token authentication.
-- Owner-scoped project/task queries.
-- Generic login failure response.
 - Helmet security headers.
 - CORS restricted to `CLIENT_ORIGIN`.
-- JSON body size limit.
-- MongoDB URI and JWT secrets remain in ignored environment files.
-- Transactional project deletion on replica-set-capable MongoDB.
-- Test database validation prevents test execution from falling back to the
-  development database.
+- 10 KB JSON request body limit.
+- Owner-scoped project/task queries.
+- Transactional project deletion and task cleanup.
 
-## Frontend Pages and Functionality
+## 11. Frontend Pages and Functionality
 
 ### Public Pages
 
-- `/login`: login form, validation, password visibility, API error display.
+- `/login`: login form, validation, password visibility, API errors.
 - `/register`: registration form, password confirmation, validation.
 
 ### Protected Pages
 
 - `/dashboard`: live statistics, charts, loading, empty, error, retry, and
   overdue warning.
-- `/projects`: project list, create/edit/delete dialogs, search, status filter,
+- `/projects`: project CRUD, search, status filter, loading, empty, and error
+  states.
+- `/tasks`: project selector, task CRUD, search, status/priority filters,
   loading, empty, and error states.
-- `/tasks`: project selector, task list, create/edit/delete dialogs, search,
-  status/priority filters, loading, empty, and error states.
 
-The application uses:
+The frontend uses:
 
-- `AuthProvider` for current user, auth status, loading, login, registration,
-  and logout.
-- `ProtectedRoute` for authenticated routes.
-- `PublicOnlyRoute` for login/registration.
+- `AuthProvider` for current user, authentication status, loading, login,
+  registration, and logout.
+- `ProtectedRoute` and `PublicOnlyRoute`.
 - `MainLayout` with desktop sidebar/mobile navigation.
-- Axios request interceptor for Bearer tokens.
+- Axios Bearer-token request interceptor.
 - Axios response handling for authentication failures.
 
-## Installation and Setup
+## 12. Installation and Setup
 
-Requirements:
+### Prerequisites
 
 - Node.js 20.19 or newer.
 - npm.
-- MongoDB for API/database-backed features.
-- A dedicated MongoDB test database for backend tests.
+- MongoDB for database-backed features.
+- Git.
+
+### Clone
+
+```bash
+git clone https://github.com/reddy615/MERN-stack-Frigga-Cloud.git
+cd MERN-stack-Frigga-Cloud
+```
+
+### Install
 
 From the repository root:
 
@@ -493,7 +527,11 @@ From the repository root:
 npm run install:all
 ```
 
-Create a local root `.env`:
+This installs the independent frontend and backend dependencies.
+
+### Configure Environment
+
+Create the root `.env`:
 
 ```bash
 cp .env.example .env
@@ -505,19 +543,19 @@ Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-Replace safe placeholders with your own local or test configuration. Never
-commit `.env` or place real credentials in `.env.example`.
+Replace safe placeholders with your own local/test configuration. Never commit
+the actual `.env` file or real credentials.
 
-## Environment Variables
+## 13. Environment Variables
 
-Root `.env` variables:
+Root `.env`:
 
 | Variable | Safe example | Purpose |
 |---|---|---|
 | `PORT` | `5000` | Express server port |
-| `MONGO_URI` | `mongodb://127.0.0.1:27017/devtrack` | Development database URI |
-| `TEST_MONGO_URI` | `mongodb://127.0.0.1:27017/devtrack_test` | Dedicated test database URI |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed frontend CORS origin |
+| `MONGO_URI` | `mongodb://127.0.0.1:27017/devtrack` | Development database |
+| `TEST_MONGO_URI` | `mongodb://127.0.0.1:27017/devtrack_test` | Dedicated test database |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed frontend origin |
 | `JWT_SECRET` | `replace-with-a-strong-random-secret` | JWT signing secret |
 | `JWT_EXPIRES_IN` | `1h` | JWT lifetime |
 
@@ -527,12 +565,12 @@ Frontend `client/.env.example`:
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:5000/api` | Frontend API base URL |
 
-The backend loads the root `.env` using an ES-module-relative path, so it is
-not dependent on the terminal working directory.
+The backend loads the root `.env` using an ES-module-relative path, so startup
+does not depend on the terminal working directory.
 
-## Running the Application
+## 14. Running the Application
 
-Run frontend and backend in separate terminals from the repository root:
+Run frontend and backend in separate terminals:
 
 ```bash
 npm run dev:client
@@ -548,13 +586,13 @@ Backend:
 - `http://localhost:5000`
 - Health: `http://localhost:5000/api/health`
 
-Production-style frontend build:
+Frontend production build:
 
 ```bash
 npm run build:client
 ```
 
-Production-style backend start:
+Backend production-style start:
 
 ```bash
 npm run start:server
@@ -566,15 +604,11 @@ Frontend preview:
 npm --prefix client run preview
 ```
 
-## Automated Backend Tests
+## 15. Testing
 
-The backend tests use:
+### Backend Tests
 
-- Node.js built-in `node:test`.
-- Supertest.
-- A dedicated MongoDB test database.
-
-Run:
+The backend suite uses Node's built-in `node:test` runner and Supertest.
 
 ```bash
 npm --prefix server test
@@ -589,41 +623,25 @@ npm --prefix server run test:watch
 The test setup:
 
 - Requires `TEST_MONGO_URI`.
-- Rejects a database name without `test`.
+- Requires a database name containing `test`.
 - Refuses to use the same URI as `MONGO_URI`.
 - Drops only the dedicated test database after tests.
 - Runs tests serially.
 
-Backend test coverage includes:
+Backend coverage includes:
 
-- Registration, duplicate email, invalid email, required fields, password length,
-  password hashing, role restriction.
-- Login, wrong password, unknown email, password response exclusion.
-- Valid, invalid, expired, and missing JWTs.
-- Project CRUD, search, filtering, validation, and ownership isolation.
-- Task CRUD, search, status/priority filtering, validation, and ownership
-  isolation.
-- Dashboard empty-state, counts, deadlines, and user isolation.
-- Transactional project deletion and rollback on task deletion failure.
+- Registration, duplicate email, validation, password hashing, and role restriction.
+- Login, wrong password, unknown email, JWT, and password response exclusion.
+- Project CRUD, search/filtering, validation, and user isolation.
+- Task CRUD, search/filtering, validation, and user isolation.
+- Dashboard empty state, counts, deadline statistics, and user isolation.
+- Successful project/task deletion transaction.
+- Transaction rollback when task deletion fails.
 
-Verified backend test result from the last execution:
+### Frontend Tests
 
-- 25 tests passed.
-- 0 failed.
-- 0 skipped.
-
-## Automated Frontend Tests
-
-The frontend tests use:
-
-- Vitest.
-- React Testing Library.
-- `@testing-library/user-event`.
-- jsdom.
-
-API calls are mocked, so the suite does not require a live backend.
-
-Run:
+The frontend suite uses Vitest, React Testing Library, user-event, and jsdom.
+API calls are mocked, so no live backend is required.
 
 ```bash
 npm --prefix client test
@@ -635,170 +653,145 @@ Watch mode:
 npm --prefix client run test:watch
 ```
 
-Frontend test coverage includes:
+Frontend coverage includes:
 
 - Login and registration rendering and validation.
 - Successful/failed login and successful registration.
 - Protected/public-only route behavior.
 - Invalid stored-token handling.
 - Dashboard loading, statistics, empty, error, and retry states.
-- Project list/create/edit/delete/search/filter/error behavior.
-- Task list/create/edit/delete/search/status/priority/error behavior.
+- Project create/edit/delete/search/filter/error behavior.
+- Task create/edit/delete/search/status/priority/error behavior.
 - No-project and no-task states.
 
-Verified frontend test result from the last execution:
+### Verified Test Results
 
-- 22 tests passed.
-- 0 failed.
-- 0 skipped.
+The following counts were verified during development:
 
-## Testing Coverage and Results
-
-| Suite | Framework | Tests | Result |
-|---|---|---:|---|
-| Backend | Node `node:test` + Supertest | 25 | 25 passed |
-| Frontend | Vitest + Testing Library | 22 | 22 passed |
+| Suite | Tests | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| Backend | 25 | 25 | 0 | 0 |
+| Frontend | 22 | 22 | 0 | 0 |
 
 The frontend production build was also verified:
 
 - 709 modules transformed.
 - Build completed successfully.
 
-These counts reflect the actual test executions performed during this
-development phase.
+Re-run the test commands in the final environment before submission.
 
-## Known Limitations
+## 16. Screenshots and Demonstration
 
-- No collaboration or team-membership features.
-- No task comments, attachments, labels, or assignees.
-- No user account recovery or email verification.
-- No refresh-token rotation.
-- No pagination for project/task lists.
-- No committed browser automation suite.
-- Responsive behavior was browser-verified during development, but unit tests
-  do not prove visual layout across every viewport.
-- Project deletion transactions require a replica-set-capable MongoDB
-  deployment. The existing Atlas test/development topology supports this.
-- The test setup uses a live dedicated MongoDB database rather than an
-  ephemeral MongoDB memory server.
-- Screenshots and a public demo link are not yet committed.
+The repository currently has no committed application screenshots or public
+demo link.
 
-## Future Improvements
-
-- Add pagination and server-side sorting.
-- Add project/task collaboration and role-based team permissions.
-- Add refresh tokens and stronger session revocation.
-- Add account recovery and email verification.
-- Add task comments, attachments, labels, and assignees.
-- Add dashboard date-range filters and more chart detail.
-- Add Playwright end-to-end tests for real browser workflows.
-- Add CI/CD to run backend/frontend tests and builds.
-- Add API rate limiting and request tracing.
-- Add an OpenAPI specification.
-
-## AI-Assisted Development Experience – Code0
-
-The exact Code0 conversation records, screenshots, and prompt transcripts
-were not available in the inspected workspace. The categories below are
-evidence placeholders and must be completed using your actual Code0 history
-before final submission. No Code0 activity is claimed as verified here.
-
-### 1. MERN Project Architecture and Initial Scaffolding
-
-- **Development task:** Create a clean React/Vite frontend and Express/Mongoose
-  backend structure.
-- **How Code0 assisted:** [PLACEHOLDER — exact Code0 history is unavailable.
-  Add the actual Code0 prompts/responses or activity evidence that confirm
-  which setup tasks Code0 assisted with.]
-- **What I personally reviewed or verified:** [PLACEHOLDER — add exact
-  Code0 history/verification evidence.] Verify folder structure, npm scripts,
-  frontend build, backend startup, and environment safety.
-- **Final outcome:** Independent `client` and `server` projects with ES-module
-  structure and documented setup.
-
-### 2. Backend Authentication and JWT Implementation
-
-- **Development task:** Add registration, login, JWT generation, and protected
-  authentication routes.
-- **How Code0 assisted:** [PLACEHOLDER — exact Code0 history is unavailable.
-  Add the actual Code0 evidence for authentication/JWT assistance.]
-- **What I personally reviewed or verified:** [PLACEHOLDER — add exact
-  Code0 history/verification evidence.] Verify password hashing, generic login
-  errors, invalid/expired JWT handling, and protected-route behavior.
-- **Final outcome:** Authentication APIs and reusable authentication middleware
-  are implemented.
-
-### 3. Projects and Tasks REST API Implementation
-
-- **Development task:** Implement project/task models, ownership checks,
-  CRUD APIs, search/filtering, validation, and project deletion cascade.
-- **How Code0 assisted:** [PLACEHOLDER — exact Code0 history is unavailable.
-  Add the actual Code0 evidence for Projects/Tasks API assistance.]
-- **What I personally reviewed or verified:** [PLACEHOLDER — add exact
-  Code0 history/verification evidence.] Verify cross-user isolation, request
-  body ownership manipulation, task filters, and deletion rollback behavior.
-- **Final outcome:** Authenticated Projects and Tasks APIs are implemented.
-
-### 4. React Frontend and Dashboard Development
-
-- **Development task:** Build authentication pages, dashboard, projects UI,
-  tasks UI, routing, and responsive navigation.
-- **How Code0 assisted:** [PLACEHOLDER — exact Code0 history is unavailable.
-  Add the actual Code0 evidence for React/dashboard/UI assistance.]
-- **What I personally reviewed or verified:** [PLACEHOLDER — add exact
-  Code0 history/verification evidence.] Verify registration/login flows,
-  protected-route redirects, project/task workflows, dashboard statistics,
-  responsive behavior, and logout.
-- **Final outcome:** Complete frontend management experience for authentication,
-  dashboard, projects, and tasks.
-
-### 5. Security Improvements and Automated Testing
-
-- **Development task:** Improve backend security and add automated test suites.
-- **How Code0 assisted:** [PLACEHOLDER — exact Code0 history is unavailable.
-  Add the actual Code0 evidence for security/testing assistance.]
-- **What I personally reviewed or verified:** [PLACEHOLDER — add exact
-  Code0 history/verification evidence.] Verify test database isolation,
-  test counts, production build, dependency audit, and no secret exposure.
-- **Final outcome:** 25 backend tests and 22 frontend tests are committed in the
-  workspace, and the frontend production build completes successfully.
-
-## Screenshots and Demo
-
-The repository currently contains no committed application screenshots or
-demo link. Add your own evidence using relative paths.
-
-### Application Screenshots
-
-| Page | Placeholder |
-|---|---|
-| Login page | `docs/screenshots/login-page.png` |
-| Registration page | `docs/screenshots/registration-page.png` |
-| Dashboard | `docs/screenshots/dashboard-page.png` |
-| Projects page | `docs/screenshots/projects-page.png` |
-| Tasks page | `docs/screenshots/tasks-page.png` |
-
-Example Markdown:
-
-```markdown
-![DevTrack Dashboard](docs/screenshots/dashboard-page.png)
-```
-
-### Code0 Development Activity Screenshots
-
-| Evidence | Placeholder |
-|---|---|
-| Code0 architecture/scaffolding activity | `docs/screenshots/code0-project-setup.png` |
-| Code0 backend/API activity | `docs/screenshots/code0-backend-development.png` |
-| Code0 frontend/dashboard activity | `docs/screenshots/code0-frontend-development.png` |
-| Code0 testing/security activity | `docs/screenshots/code0-testing-security.png` |
-
-### Demo
-
-Application demo link:
+Add genuine evidence using relative paths:
 
 ```text
-[PLACEHOLDER — add your public demo URL]
+screenshots/
+├── login.png
+├── register.png
+├── dashboard.png
+├── projects.png
+└── tasks.png
 ```
 
-Do not add a demo URL until it is publicly available and verified.
+Example:
+
+```markdown
+![DevTrack Dashboard](screenshots/dashboard.png)
+```
+
+Application demonstration URL:
+
+```text
+[PLACEHOLDER — add a verified public demo URL]
+```
+
+Do not add a demo URL until it is available and verified.
+
+## 17. AI Development Experience – Code0
+
+The exact Code0 conversation history, prompts, screenshots, and verification
+evidence are not available in the inspected project files. The following
+section therefore identifies activity categories without claiming that exact
+Code0 evidence was verified.
+
+### Activity 1: Project Setup and MERN Architecture
+
+**Task:** Create an independent React/Vite frontend and Express/Mongoose
+backend structure.
+
+**Code0 assistance:** [PLACEHOLDER — add exact Code0 history or screenshots
+that confirm the assistance performed.]
+
+**Personal review/verification:** Verify folder structure, package scripts,
+frontend build, backend startup, health endpoint, and environment safety.
+
+**Outcome:** Independent frontend/backend projects with ES-module structure
+and documented setup.
+
+### Activity 2: Backend Development and API Implementation
+
+**Task:** Implement authentication, models, project/task APIs, ownership
+checks, dashboard statistics, and database operations.
+
+**Code0 assistance:** [PLACEHOLDER — add exact Code0 history or screenshots
+that confirm the assistance performed.]
+
+**Personal review/verification:** Verify JWT behavior, password hashing,
+cross-user isolation, validation, dashboard scoping, and transaction behavior.
+
+**Outcome:** Authenticated project/task/dashboard APIs are implemented.
+
+### Activity 3: Automated Testing and Documentation
+
+**Task:** Add backend/frontend test suites and prepare project documentation.
+
+**Code0 assistance:** [PLACEHOLDER — add exact Code0 history or screenshots
+that confirm the assistance performed.]
+
+**Personal review/verification:** Re-run test commands, verify test counts,
+review API documentation, check environment examples, and inspect the final
+README.
+
+**Outcome:** Automated backend/frontend test suites and project documentation
+are present.
+
+Do not confuse Code0 with GitHub Copilot or attribute this work to another AI
+tool without evidence.
+
+## 18. Known Limitations
+
+- No project/task collaboration or team membership.
+- No refresh-token rotation or account recovery.
+- No task comments, attachments, labels, or assignees.
+- No pagination or server-side sorting.
+- No committed browser automation suite.
+- Unit tests mock API responses and do not prove visual layout.
+- Responsive behavior requires manual/browser verification across viewports.
+- The test setup uses a live dedicated MongoDB database.
+- Project deletion transactions require replica-set-capable MongoDB.
+- No public demo URL or committed screenshots.
+
+## 19. Future Improvements
+
+- Add project/task collaboration and team permissions.
+- Add task assignments, comments, attachments, and notifications.
+- Add refresh tokens and account recovery.
+- Add pagination and server-side sorting.
+- Add Playwright end-to-end tests.
+- Add CI/CD for tests and builds.
+- Add API rate limiting and request tracing.
+- Add OpenAPI documentation.
+- Add deployment configuration and a verified demo URL.
+
+## 20. Conclusion
+
+DevTrack demonstrates a full-stack MERN application with authentication,
+owner-scoped project/task management, dashboard analytics, responsive React
+interfaces, security controls, and automated backend/frontend tests.
+
+The README should be reviewed against the actual repository before final
+submission, and the Code0 evidence placeholders should be completed only with
+the applicant's real Code0 history.
