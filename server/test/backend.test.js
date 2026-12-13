@@ -30,6 +30,18 @@ async function cleanupDatabase() {
 
 beforeEach(cleanupDatabase)
 
+describe('Root health route', () => {
+  test('returns the API running status', async () => {
+    const response = await request(app).get('/')
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.body, {
+      status: 'ok',
+      message: 'DevTrack API is running',
+    })
+  })
+})
+
 describe('Authentication API', () => {
   test('registers a user and hashes the password', async () => {
     const email = uniqueEmail('register')

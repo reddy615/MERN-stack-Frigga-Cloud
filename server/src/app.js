@@ -25,6 +25,13 @@ app.use('/api/projects', projectRoutes)
 app.use('/api/tasks', taskRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 
+app.get('/', (_request, response) => {
+  response.status(200).json({
+    status: 'ok',
+    message: 'DevTrack API is running',
+  })
+})
+
 app.use(notFound)
 app.use(errorHandler)
 
