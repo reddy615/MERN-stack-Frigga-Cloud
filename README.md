@@ -151,6 +151,7 @@ devtrack/
 │       ├── layouts/
 │       ├── pages/
 │       ├── services/
+│       ├── screenshots/
 │       ├── test/
 │       ├── App.jsx
 │       ├── index.css
@@ -683,25 +684,22 @@ documented backend and frontend test counts.
 
 ## 16. Screenshots and Demonstration
 
-The repository currently has no committed application screenshots or public
-demo link.
+The following application screenshots currently exist in the local workspace:
 
-No application screenshots currently exist in this repository. Add genuine
-screenshots later using relative paths:
-
-| Screenshot | Placeholder |
+| Screenshot | Local path |
 |---|---|
-| Login page | `[PLACEHOLDER — add screenshots/login.png]` |
-| Registration page | `[PLACEHOLDER — add screenshots/register.png]` |
-| Dashboard | `[PLACEHOLDER — add screenshots/dashboard.png]` |
-| Projects page | `[PLACEHOLDER — add screenshots/projects.png]` |
-| Tasks page | `[PLACEHOLDER — add screenshots/tasks.png]` |
+| Login page | `client/src/screenshots/01-login.png` |
+| Registration page | `client/src/screenshots/02-register.png` |
+| Dashboard | `client/src/screenshots/03-dashboard.png` |
+| Projects page | `client/src/screenshots/04-projects.png` |
+| Tasks page | `client/src/screenshots/05-tasks.png` |
+| Create project form | `client/src/screenshots/06-create-form.png` |
+| Validation/error handling | `client/src/screenshots/07-validation.png` |
 
-When an image exists, use a relative Markdown link:
-
-```markdown
-![DevTrack Dashboard](screenshots/dashboard.png)
-```
+These files are currently untracked and contain personal account details
+(including a name and email address). They must be redacted and committed
+before they can be safely linked from a public README. Do not link or publish
+the current files without redaction.
 
 Application demonstration URL:
 
@@ -782,7 +780,9 @@ substituted for Code0 without separate evidence.
 - Responsive behavior requires manual/browser verification across viewports.
 - The test setup uses a live dedicated MongoDB database.
 - Project deletion transactions require replica-set-capable MongoDB.
-- No public demo URL or committed screenshots.
+- No public demo URL.
+- Screenshot files exist locally but are untracked and contain personal account
+  details; redact and commit them before public README links are added.
 
 ## 19. Future Improvements
 
