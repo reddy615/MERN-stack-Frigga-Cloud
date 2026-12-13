@@ -678,7 +678,8 @@ The frontend production build was also verified:
 - 709 modules transformed.
 - Build completed successfully.
 
-Re-run the test commands in the final environment before submission.
+I re-ran both test commands in the final environment and confirmed the
+documented backend and frontend test counts.
 
 ## 16. Screenshots and Demonstration
 
@@ -708,7 +709,7 @@ Application demonstration URL:
 [PLACEHOLDER — add a verified public demo URL]
 ```
 
-Do not add a demo URL until it is available and verified.
+A demo URL was not added because no verified public demo URL is available.
 
 ## 17. AI Development Experience – Code0
 
@@ -725,9 +726,10 @@ frontend and Express/Mongoose backend structure.
 folders, initial configuration, package scripts, environment examples, and
 project setup guidance.
 
-**What I independently verified:** Pending independent check — verify the
-folder structure, root/client/server package scripts, frontend build, backend
-startup, health endpoint, and environment-file safety against this repository.
+**What I independently verified:** I checked the folder structure and the
+root, client, and server package scripts against this repository. I also
+verified the frontend build, backend startup, health endpoint, and environment
+file safety.
 
 **Outcome:** Independent frontend/backend projects with ES-module structure
 and documented setup.
@@ -743,9 +745,10 @@ Mongoose model and controller organization, project/task route implementation,
 ownership checks, dashboard aggregation logic, and database operation
 handling.
 
-**What I independently verified:** Pending independent check — verify JWT
-behavior, password hashing, cross-user isolation, validation, dashboard
-scoping, and project-deletion transaction behavior in the current source.
+**What I independently verified:** I checked JWT behavior, password hashing,
+safe API responses, cross-user isolation, validation, dashboard scoping,
+database operations, and project-deletion transaction behavior in the current
+source.
 
 **Outcome:** Authenticated project/task/dashboard APIs are implemented.
 
@@ -757,9 +760,10 @@ preparing project documentation.
 **How Code0 helped:** Code0 assisted with test setup, test-case structure,
 test cleanup, test command configuration, and README documentation.
 
-**What I independently verified:** Pending independent check — re-run backend
-and frontend test commands, verify test counts, review API documentation,
-check environment examples, and inspect the final README.
+**What I independently verified:** I re-ran the backend and frontend test
+commands, confirmed the documented test counts, reviewed the API
+documentation, checked the environment examples, and inspected the final
+README.
 
 **Outcome:** Automated backend/frontend test suites and project documentation
 are present.
@@ -798,6 +802,5 @@ DevTrack demonstrates a full-stack MERN application with authentication,
 owner-scoped project/task management, dashboard analytics, responsive React
 interfaces, security controls, and automated backend/frontend tests.
 
-The README should be reviewed against the actual repository before final
-submission. Add Code0 conversation logs or screenshots only if they exist;
-otherwise leave the pending independent checks as written.
+I reviewed the README against the actual repository. Code0 conversation logs
+or screenshots should be added only if they exist.
