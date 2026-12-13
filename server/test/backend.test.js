@@ -31,14 +31,15 @@ async function cleanupDatabase() {
 beforeEach(cleanupDatabase)
 
 describe('Root health route', () => {
-  test('returns the API running status', async () => {
+  test('returns the API landing page HTML', async () => {
     const response = await request(app).get('/')
 
     assert.equal(response.status, 200)
-    assert.deepEqual(response.body, {
-      status: 'ok',
-      message: 'DevTrack API is running',
-    })
+    assert.match(response.headers['content-type'], /html/)
+    assert.match(response.text, /DevTrack API is Running/)
+    assert.match(response.text, /All Systems Operational/)
+    assert.match(response.text, /href="\/api\/health"/)
+    assert.match(response.text, /Powered by Node\.js, Express\.js and MongoDB/)
   })
 })
 
