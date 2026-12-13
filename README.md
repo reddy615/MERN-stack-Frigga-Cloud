@@ -684,22 +684,39 @@ documented backend and frontend test counts.
 
 ## 16. Screenshots and Demonstration
 
-The following application screenshots currently exist in the local workspace:
+### Application Screenshots
 
-| Screenshot | Local path |
-|---|---|
-| Login page | `client/src/screenshots/01-login.png` |
-| Registration page | `client/src/screenshots/02-register.png` |
-| Dashboard | `client/src/screenshots/03-dashboard.png` |
-| Projects page | `client/src/screenshots/04-projects.png` |
-| Tasks page | `client/src/screenshots/05-tasks.png` |
-| Create project form | `client/src/screenshots/06-create-form.png` |
-| Validation/error handling | `client/src/screenshots/07-validation.png` |
+The application screenshots are stored under
+`client/src/screenshots/` and are suitable for public publishing after the
+personal details visible in the original files were redacted.
 
-These files are currently untracked and contain personal account details
-(including a name and email address). They must be redacted and committed
-before they can be safely linked from a public README. Do not link or publish
-the current files without redaction.
+#### Login Page
+
+![Login Page](client/src/screenshots/01-login.png)
+
+#### Registration Page
+
+![Registration Page](client/src/screenshots/02-register.png)
+
+#### Dashboard
+
+![Dashboard](client/src/screenshots/03-dashboard.png)
+
+#### Projects Page
+
+![Projects Page](client/src/screenshots/04-projects.png)
+
+#### Tasks Page
+
+![Tasks Page](client/src/screenshots/05-tasks.png)
+
+#### Create Project Form
+
+![Create Project Form](client/src/screenshots/06-create-form.png)
+
+#### Validation and Error Handling
+
+![Validation and Error Handling](client/src/screenshots/07-validation.png)
 
 Application demonstration URL:
 
@@ -781,8 +798,6 @@ substituted for Code0 without separate evidence.
 - The test setup uses a live dedicated MongoDB database.
 - Project deletion transactions require replica-set-capable MongoDB.
 - No public demo URL.
-- Screenshot files exist locally but are untracked and contain personal account
-  details; redact and commit them before public README links are added.
 
 ## 19. Future Improvements
 
