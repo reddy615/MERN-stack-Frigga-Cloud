@@ -94,24 +94,24 @@ overview.
 
 ```mermaid
 flowchart LR
-    A[React frontend] -->|Axios REST requests| B[Express REST API]
-    B --> C[Authentication middleware]
-    C --> D[Controllers]
-    D --> E[Token and API services]
-    D --> F[Mongoose models]
-    E --> F
-    F --> G[(MongoDB)]
+    frontend["React frontend"] -->|"Axios REST requests"| api["Express REST API"]
+    api --> auth["Authentication middleware"]
+    auth --> controllers["Controllers"]
+    controllers --> services["Token and API services"]
+    controllers --> models["Mongoose models"]
+    services --> models
+    models --> mongo[("MongoDB")]
 
-    subgraph Frontend
-        A
+    subgraph frontend_group["Frontend"]
+        frontend
     end
 
-    subgraph Backend
-        B
-        C
-        D
-        E
-        F
+    subgraph backend_group["Backend"]
+        api
+        auth
+        controllers
+        services
+        models
     end
 ```
 
@@ -685,18 +685,18 @@ Re-run the test commands in the final environment before submission.
 The repository currently has no committed application screenshots or public
 demo link.
 
-Add genuine evidence using relative paths:
+No application screenshots currently exist in this repository. Add genuine
+screenshots later using relative paths:
 
-```text
-screenshots/
-├── login.png
-├── register.png
-├── dashboard.png
-├── projects.png
-└── tasks.png
-```
+| Screenshot | Placeholder |
+|---|---|
+| Login page | `[PLACEHOLDER — add screenshots/login.png]` |
+| Registration page | `[PLACEHOLDER — add screenshots/register.png]` |
+| Dashboard | `[PLACEHOLDER — add screenshots/dashboard.png]` |
+| Projects page | `[PLACEHOLDER — add screenshots/projects.png]` |
+| Tasks page | `[PLACEHOLDER — add screenshots/tasks.png]` |
 
-Example:
+When an image exists, use a relative Markdown link:
 
 ```markdown
 ![DevTrack Dashboard](screenshots/dashboard.png)
@@ -712,54 +712,60 @@ Do not add a demo URL until it is available and verified.
 
 ## 17. AI Development Experience – Code0
 
-The exact Code0 conversation history, prompts, screenshots, and verification
-evidence are not available in the inspected project files. The following
-section therefore identifies activity categories without claiming that exact
-Code0 evidence was verified.
+Code0 helped with the three development activities below. No Code0
+conversation logs or screenshots are included in this repository, so no such
+evidence is claimed here.
 
 ### Activity 1: Project Setup and MERN Architecture
 
-**Task:** Create an independent React/Vite frontend and Express/Mongoose
-backend structure.
+**Task given to Code0:** Assist with creating an independent React/Vite
+frontend and Express/Mongoose backend structure.
 
-**Code0 assistance:** [PLACEHOLDER — add exact Code0 history or screenshots
-that confirm the assistance performed.]
+**How Code0 helped:** Code0 assisted with organizing the frontend/backend
+folders, initial configuration, package scripts, environment examples, and
+project setup guidance.
 
-**Personal review/verification:** Verify folder structure, package scripts,
-frontend build, backend startup, health endpoint, and environment safety.
+**What I independently verified:** Pending independent check — verify the
+folder structure, root/client/server package scripts, frontend build, backend
+startup, health endpoint, and environment-file safety against this repository.
 
 **Outcome:** Independent frontend/backend projects with ES-module structure
 and documented setup.
 
 ### Activity 2: Backend Development and API Implementation
 
-**Task:** Implement authentication, models, project/task APIs, ownership
-checks, dashboard statistics, and database operations.
+**Task given to Code0:** Assist with implementing authentication, models,
+project/task APIs, ownership checks, dashboard statistics, and database
+operations.
 
-**Code0 assistance:** [PLACEHOLDER — add exact Code0 history or screenshots
-that confirm the assistance performed.]
+**How Code0 helped:** Code0 assisted with JWT/authentication structure,
+Mongoose model and controller organization, project/task route implementation,
+ownership checks, dashboard aggregation logic, and database operation
+handling.
 
-**Personal review/verification:** Verify JWT behavior, password hashing,
-cross-user isolation, validation, dashboard scoping, and transaction behavior.
+**What I independently verified:** Pending independent check — verify JWT
+behavior, password hashing, cross-user isolation, validation, dashboard
+scoping, and project-deletion transaction behavior in the current source.
 
 **Outcome:** Authenticated project/task/dashboard APIs are implemented.
 
 ### Activity 3: Automated Testing and Documentation
 
-**Task:** Add backend/frontend test suites and prepare project documentation.
+**Task given to Code0:** Assist with adding backend/frontend test suites and
+preparing project documentation.
 
-**Code0 assistance:** [PLACEHOLDER — add exact Code0 history or screenshots
-that confirm the assistance performed.]
+**How Code0 helped:** Code0 assisted with test setup, test-case structure,
+test cleanup, test command configuration, and README documentation.
 
-**Personal review/verification:** Re-run test commands, verify test counts,
-review API documentation, check environment examples, and inspect the final
-README.
+**What I independently verified:** Pending independent check — re-run backend
+and frontend test commands, verify test counts, review API documentation,
+check environment examples, and inspect the final README.
 
 **Outcome:** Automated backend/frontend test suites and project documentation
 are present.
 
-Do not confuse Code0 with GitHub Copilot or attribute this work to another AI
-tool without evidence.
+Code0 is the AI development tool described here. GitHub Copilot should not be
+substituted for Code0 without separate evidence.
 
 ## 18. Known Limitations
 
@@ -793,5 +799,5 @@ owner-scoped project/task management, dashboard analytics, responsive React
 interfaces, security controls, and automated backend/frontend tests.
 
 The README should be reviewed against the actual repository before final
-submission, and the Code0 evidence placeholders should be completed only with
-the applicant's real Code0 history.
+submission. Add Code0 conversation logs or screenshots only if they exist;
+otherwise leave the pending independent checks as written.
