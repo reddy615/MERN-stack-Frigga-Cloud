@@ -1,0 +1,588 @@
+import assert from 'node:assert/strict'
+import { beforeEach, describe, test } from 'node:test'
+import jwt from 'jsonwebtoken'
+import mongoose from 'mongoose'
+import request from 'supertest'
+import app from '../src/app.js'
+import Project from '../src/models/Project.js'
+import Task from '../src/models/Task.js'
+import User from '../src/models/User.js'
+import {
+  authHeader,
+  createAuthenticatedUser,
+  createProject,
+  createTask,
+  loginUser,
+  registerUser,
+} from './helpers.js'
+
+const PASSWORD = 'Test-Password-123'
+
+function uniqueEmail(label) {
+  return `${label}-${Date.now()}-${Math.random().toString(16).slice(2)}@example.com`
+}
+
+async function cleanupDatabase() {
+  await Task.deleteMany({})
+  await Project.deleteMany({})
+  await User.deleteMany({})
+}
+
+beforeEach(cleanupDatabase)
+
+describe('Authentication API', () => {
+  test('registers a user and hashes the password', async () => {
+    const email = uniqueEmail('register')
+    const response = await registerUser({ email, password: PASSWORD })
+
+    assert.equal(response.status, 201)
+    assert.equal(response.body.user.email, email)
+    assert.equal(response.body.user.role, 'user')
+    assert.equal('password' in response.body.user, false)
+
+    const storedUser = await User.findOne({ email }).select('+password')
+    assert.notEqual(storedUser.password, PASSWORD)
+    assert.equal(storedUser.password.startsWith('$2'), true)
+  })
+
+  test('rejects duplicate email registration', async () => {
+    const email = uniqueEmail('duplicate')
+    await registerUser({ email })
+    const response = await registerUser({ email })
+
+    assert.equal(response.status, 409)
+  })
+
+  test('rejects invalid email', async () => {
+    const response = await registerUser({ email: 'invalid-email' })
+    assert.equal(response.status, 400)
+  })
+
+  test('rejects missing registration fields', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ email: uniqueEmail('missing') })
+
+    assert.equal(response.status, 400)
+  })
+
+  test('rejects passwords shorter than eight characters', async () => {
+    const response = await registerUser({
+      email: uniqueEmail('short'),
+      password: 'short',
+    })
+
+    assert.equal(response.status, 400)
+  })
+
+  test('ignores a requested admin role', async () => {
+    const response = await registerUser({
+      email: uniqueEmail('role'),
+      role: 'admin',
+    })
+
+    assert.equal(response.status, 201)
+    assert.equal(response.body.user.role, 'user')
+  })
+
+  test('logs in and returns a valid JWT without password data', async () => {
+    const email = uniqueEmail('login')
+    await registerUser({ email })
+    const response = await loginUser({ email })
+
+    assert.equal(response.status, 200)
+    assert.equal(typeof response.body.token, 'string')
+    assert.equal('password' in response.body.user, false)
+
+    const payload = jwt.verify(response.body.token, process.env.JWT_SECRET)
+    assert.equal(payload.id, response.body.user._id)
+  })
+
+  test('uses generic errors for wrong password and unknown email', async () => {
+    const email = uniqueEmail('generic')
+    await registerUser({ email })
+
+    const wrongPassword = await loginUser({
+      email,
+      password: 'Wrong-Password',
+    })
+    const unknownEmail = await loginUser({
+      email: uniqueEmail('unknown'),
+    })
+
+    assert.equal(wrongPassword.status, 401)
+    assert.equal(unknownEmail.status, 401)
+    assert.equal(wrongPassword.body.error, 'Invalid email or password')
+    assert.equal(unknownEmail.body.error, wrongPassword.body.error)
+  })
+
+  test('rejects invalid, expired, and missing JWTs', async () => {
+    const invalid = await request(app)
+      .get('/api/projects')
+      .set(authHeader('invalid-token'))
+    const expiredToken = jwt.sign(
+      { id: new mongoose.Types.ObjectId().toString(), role: 'user' },
+      process.env.JWT_SECRET,
+      { expiresIn: -1 },
+    )
+    const expired = await request(app)
+      .get('/api/projects')
+      .set(authHeader(expiredToken))
+    const missing = await request(app).get('/api/projects')
+
+    assert.equal(invalid.status, 401)
+    assert.equal(expired.status, 401)
+    assert.equal(missing.status, 401)
+  })
+})
+
+describe('Project API', () => {
+  test('creates, lists, gets, updates, and deletes a project', async () => {
+    const email = uniqueEmail('project-crud')
+    const { token, user } = await createAuthenticatedUser(email)
+
+    const created = await createProject(token, {
+      name: '  Project One  ',
+      description: 'Description',
+      status: 'active',
+      owner: new mongoose.Types.ObjectId().toString(),
+    })
+    assert.equal(created.status, 201)
+    assert.equal(created.body.project.name, 'Project One')
+    assert.equal(created.body.project.owner, user._id)
+
+    const listed = await request(app)
+      .get('/api/projects')
+      .set(authHeader(token))
+    assert.equal(listed.status, 200)
+    assert.equal(listed.body.projects.length, 1)
+
+    const gotten = await request(app)
+      .get(`/api/projects/${created.body.project._id}`)
+      .set(authHeader(token))
+    assert.equal(gotten.status, 200)
+
+    const updated = await request(app)
+      .put(`/api/projects/${created.body.project._id}`)
+      .set(authHeader(token))
+      .send({ name: 'Updated', status: 'completed', owner: user._id })
+    assert.equal(updated.status, 200)
+    assert.equal(updated.body.project.name, 'Updated')
+    assert.equal(updated.body.project.owner, user._id)
+
+    const deleted = await request(app)
+      .delete(`/api/projects/${created.body.project._id}`)
+      .set(authHeader(token))
+    assert.equal(deleted.status, 200)
+  })
+
+  test('supports search and status filtering', async () => {
+    const email = uniqueEmail('project-filter')
+    const { token } = await createAuthenticatedUser(email)
+    await createProject(token, {
+      name: 'Alpha Project',
+      description: 'Search needle',
+      status: 'active',
+    })
+    await createProject(token, {
+      name: 'Beta Project',
+      description: 'Other',
+      status: 'completed',
+    })
+
+    const search = await request(app)
+      .get('/api/projects')
+      .query({ search: 'needle' })
+      .set(authHeader(token))
+    assert.equal(search.status, 200)
+    assert.equal(search.body.projects.length, 1)
+    assert.equal(search.body.projects[0].name, 'Alpha Project')
+
+    const filter = await request(app)
+      .get('/api/projects')
+      .query({ status: 'completed' })
+      .set(authHeader(token))
+    assert.equal(filter.status, 200)
+    assert.equal(filter.body.projects.length, 1)
+    assert.equal(filter.body.projects[0].status, 'completed')
+  })
+
+  test('rejects invalid IDs, missing names, invalid statuses, and missing auth', async () => {
+    const email = uniqueEmail('project-validation')
+    const { token } = await createAuthenticatedUser(email)
+
+    const invalidId = await request(app)
+      .get('/api/projects/not-an-id')
+      .set(authHeader(token))
+    const missingName = await createProject(token, { description: 'Missing name' })
+    const invalidStatus = await createProject(token, {
+      name: 'Bad status',
+      status: 'unknown',
+    })
+    const missingAuth = await request(app).get('/api/projects')
+
+    assert.equal(invalidId.status, 400)
+    assert.equal(missingName.status, 400)
+    assert.equal(invalidStatus.status, 400)
+    assert.equal(missingAuth.status, 401)
+  })
+
+  test('returns 404 for missing projects', async () => {
+    const email = uniqueEmail('project-missing')
+    const { token } = await createAuthenticatedUser(email)
+    const id = new mongoose.Types.ObjectId().toString()
+
+    const response = await request(app)
+      .get(`/api/projects/${id}`)
+      .set(authHeader(token))
+
+    assert.equal(response.status, 404)
+  })
+
+  test('isolates project access between users', async () => {
+    const userA = await createAuthenticatedUser(uniqueEmail('project-a'))
+    const userB = await createAuthenticatedUser(uniqueEmail('project-b'))
+    const projectB = await createProject(userB.token, { name: 'User B Project' })
+
+    const getResponse = await request(app)
+      .get(`/api/projects/${projectB.body.project._id}`)
+      .set(authHeader(userA.token))
+    const updateResponse = await request(app)
+      .put(`/api/projects/${projectB.body.project._id}`)
+      .set(authHeader(userA.token))
+      .send({ name: 'Hacked' })
+
+    assert.equal(getResponse.status, 404)
+    assert.equal(updateResponse.status, 404)
+  })
+})
+
+describe('Task API', () => {
+  test('creates, lists, gets, updates, and deletes a task', async () => {
+    const email = uniqueEmail('task-crud')
+    const { token } = await createAuthenticatedUser(email)
+    const project = await createProject(token, { name: 'Task Project' })
+
+    const created = await createTask(token, project.body.project._id, {
+      title: '  Task One  ',
+      description: 'Description',
+      status: 'todo',
+      priority: 'high',
+      dueDate: '2030-01-01',
+      owner: new mongoose.Types.ObjectId().toString(),
+      project: new mongoose.Types.ObjectId().toString(),
+    })
+    assert.equal(created.status, 201)
+    assert.equal(created.body.task.title, 'Task One')
+    assert.equal(created.body.task.project, project.body.project._id)
+
+    const listed = await request(app)
+      .get(`/api/projects/${project.body.project._id}/tasks`)
+      .set(authHeader(token))
+    assert.equal(listed.status, 200)
+    assert.equal(listed.body.tasks.length, 1)
+
+    const gotten = await request(app)
+      .get(`/api/tasks/${created.body.task._id}`)
+      .set(authHeader(token))
+    assert.equal(gotten.status, 200)
+
+    const updated = await request(app)
+      .put(`/api/tasks/${created.body.task._id}`)
+      .set(authHeader(token))
+      .send({
+        title: 'Updated Task',
+        status: 'in-progress',
+        priority: 'medium',
+        owner: new mongoose.Types.ObjectId().toString(),
+        project: new mongoose.Types.ObjectId().toString(),
+      })
+    assert.equal(updated.status, 200)
+    assert.equal(updated.body.task.title, 'Updated Task')
+    assert.equal(updated.body.task.project, project.body.project._id)
+
+    const deleted = await request(app)
+      .delete(`/api/tasks/${created.body.task._id}`)
+      .set(authHeader(token))
+    assert.equal(deleted.status, 200)
+  })
+
+  test('supports search, status filtering, and priority filtering', async () => {
+    const email = uniqueEmail('task-filter')
+    const { token } = await createAuthenticatedUser(email)
+    const project = await createProject(token, { name: 'Filter Project' })
+
+    await createTask(token, project.body.project._id, {
+      title: 'Alpha',
+      description: 'Search needle',
+      status: 'todo',
+      priority: 'high',
+    })
+    await createTask(token, project.body.project._id, {
+      title: 'Beta',
+      description: 'Other',
+      status: 'completed',
+      priority: 'low',
+    })
+
+    const search = await request(app)
+      .get(`/api/projects/${project.body.project._id}/tasks`)
+      .query({ search: 'needle' })
+      .set(authHeader(token))
+    assert.equal(search.status, 200)
+    assert.equal(search.body.tasks.length, 1)
+
+    const filter = await request(app)
+      .get(`/api/projects/${project.body.project._id}/tasks`)
+      .query({ status: 'completed', priority: 'low' })
+      .set(authHeader(token))
+    assert.equal(filter.status, 200)
+    assert.equal(filter.body.tasks.length, 1)
+  })
+
+  test('rejects invalid task fields and IDs', async () => {
+    const email = uniqueEmail('task-validation')
+    const { token } = await createAuthenticatedUser(email)
+    const project = await createProject(token, { name: 'Validation Project' })
+
+    const invalidProjectId = await request(app)
+      .get('/api/projects/not-an-id/tasks')
+      .set(authHeader(token))
+    const invalidTaskId = await request(app)
+      .get('/api/tasks/not-an-id')
+      .set(authHeader(token))
+    const missingTitle = await createTask(token, project.body.project._id, {
+      description: 'Missing title',
+    })
+    const invalidStatus = await createTask(token, project.body.project._id, {
+      title: 'Bad status',
+      status: 'unknown',
+    })
+    const invalidPriority = await createTask(token, project.body.project._id, {
+      title: 'Bad priority',
+      priority: 'urgent',
+    })
+    const invalidDueDate = await createTask(token, project.body.project._id, {
+      title: 'Bad date',
+      dueDate: 'not-a-date',
+    })
+    const missingAuth = await request(app)
+      .get(`/api/projects/${project.body.project._id}/tasks`)
+
+    assert.equal(invalidProjectId.status, 400)
+    assert.equal(invalidTaskId.status, 400)
+    assert.equal(missingTitle.status, 400)
+    assert.equal(invalidStatus.status, 400)
+    assert.equal(invalidPriority.status, 400)
+    assert.equal(invalidDueDate.status, 400)
+    assert.equal(missingAuth.status, 401)
+  })
+
+  test('isolates task access and project ownership between users', async () => {
+    const userA = await createAuthenticatedUser(uniqueEmail('task-a'))
+    const userB = await createAuthenticatedUser(uniqueEmail('task-b'))
+    const projectB = await createProject(userB.token, { name: 'User B Project' })
+    const taskB = await createTask(userB.token, projectB.body.project._id, {
+      title: 'User B Task',
+    })
+
+    const projectTasks = await request(app)
+      .get(`/api/projects/${projectB.body.project._id}/tasks`)
+      .set(authHeader(userA.token))
+    const taskGet = await request(app)
+      .get(`/api/tasks/${taskB.body.task._id}`)
+      .set(authHeader(userA.token))
+    const taskUpdate = await request(app)
+      .put(`/api/tasks/${taskB.body.task._id}`)
+      .set(authHeader(userA.token))
+      .send({ title: 'Hacked' })
+
+    assert.equal(projectTasks.status, 404)
+    assert.equal(taskGet.status, 404)
+    assert.equal(taskUpdate.status, 404)
+  })
+
+  test('rejects attempts to manipulate task owner or project', async () => {
+    const email = uniqueEmail('task-manipulation')
+    const { token } = await createAuthenticatedUser(email)
+    const project = await createProject(token, { name: 'Task Project' })
+    const task = await createTask(token, project.body.project._id, {
+      title: 'Original',
+    })
+
+    const response = await request(app)
+      .put(`/api/tasks/${task.body.task._id}`)
+      .set(authHeader(token))
+      .send({
+        owner: new mongoose.Types.ObjectId().toString(),
+        project: new mongoose.Types.ObjectId().toString(),
+      })
+
+    assert.equal(response.status, 400)
+  })
+})
+
+describe('Dashboard API', () => {
+  test('returns zero statistics for an empty dashboard', async () => {
+    const email = uniqueEmail('dashboard-empty')
+    const { token } = await createAuthenticatedUser(email)
+    const response = await request(app)
+      .get('/api/dashboard/stats')
+      .set(authHeader(token))
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.body.stats.projects, {
+      totalProjects: 0,
+      activeProjects: 0,
+      completedProjects: 0,
+      archivedProjects: 0,
+    })
+    assert.deepEqual(response.body.stats.tasks, {
+      totalTasks: 0,
+      todoTasks: 0,
+      inProgressTasks: 0,
+      completedTasks: 0,
+      lowPriorityTasks: 0,
+      mediumPriorityTasks: 0,
+      highPriorityTasks: 0,
+      overdueTasks: 0,
+      dueSoonTasks: 0,
+    })
+  })
+
+  test('calculates project, task, priority, overdue, and due-soon counts', async () => {
+    const email = uniqueEmail('dashboard-counts')
+    const { token } = await createAuthenticatedUser(email)
+
+    for (const status of ['active', 'completed', 'archived']) {
+      await createProject(token, { name: `Project ${status}`, status })
+    }
+
+    const project = await createProject(token, { name: 'Task Project' })
+    const now = Date.now()
+    const taskData = [
+      {
+        title: 'Overdue',
+        status: 'todo',
+        priority: 'low',
+        dueDate: new Date(now - 2 * 86400000).toISOString(),
+      },
+      {
+        title: 'Due soon',
+        status: 'in-progress',
+        priority: 'medium',
+        dueDate: new Date(now + 2 * 86400000).toISOString(),
+      },
+      {
+        title: 'Completed overdue',
+        status: 'completed',
+        priority: 'high',
+        dueDate: new Date(now - 3 * 86400000).toISOString(),
+      },
+      {
+        title: 'Completed due soon',
+        status: 'completed',
+        priority: 'medium',
+        dueDate: new Date(now + 3 * 86400000).toISOString(),
+      },
+    ]
+
+    for (const task of taskData) {
+      await createTask(token, project.body.project._id, task)
+    }
+
+    const response = await request(app)
+      .get('/api/dashboard/stats')
+      .set(authHeader(token))
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.body.stats.projects, {
+      totalProjects: 4,
+      activeProjects: 2,
+      completedProjects: 1,
+      archivedProjects: 1,
+    })
+    assert.deepEqual(response.body.stats.tasks, {
+      totalTasks: 4,
+      todoTasks: 1,
+      inProgressTasks: 1,
+      completedTasks: 2,
+      lowPriorityTasks: 1,
+      mediumPriorityTasks: 2,
+      highPriorityTasks: 1,
+      overdueTasks: 1,
+      dueSoonTasks: 1,
+    })
+  })
+
+  test('isolates dashboard data between users', async () => {
+    const userA = await createAuthenticatedUser(uniqueEmail('dashboard-a'))
+    const userB = await createAuthenticatedUser(uniqueEmail('dashboard-b'))
+
+    await createProject(userA.token, { name: 'A Project' })
+    await createProject(userB.token, { name: 'B Project' })
+
+    const responseA = await request(app)
+      .get('/api/dashboard/stats')
+      .set(authHeader(userA.token))
+    const responseB = await request(app)
+      .get('/api/dashboard/stats')
+      .set(authHeader(userB.token))
+
+    assert.equal(responseA.body.stats.projects.totalProjects, 1)
+    assert.equal(responseB.body.stats.projects.totalProjects, 1)
+  })
+
+  test('requires authentication', async () => {
+    const response = await request(app).get('/api/dashboard/stats')
+    assert.equal(response.status, 401)
+  })
+})
+
+describe('Project deletion transaction', () => {
+  test('deletes a project and all associated tasks', async () => {
+    const email = uniqueEmail('transaction-success')
+    const { token } = await createAuthenticatedUser(email)
+    const project = await createProject(token, { name: 'Transaction Project' })
+    const task = await createTask(token, project.body.project._id, {
+      title: 'Transaction Task',
+    })
+
+    const response = await request(app)
+      .delete(`/api/projects/${project.body.project._id}`)
+      .set(authHeader(token))
+
+    assert.equal(response.status, 200)
+    assert.equal(await Project.exists({ _id: project.body.project._id }), null)
+    assert.equal(await Task.exists({ _id: task.body.task._id }), null)
+  })
+
+  test('rolls back project deletion when task deletion fails', async () => {
+    const email = uniqueEmail('transaction-failure')
+    const { token } = await createAuthenticatedUser(email)
+    const project = await createProject(token, { name: 'Rollback Project' })
+    const task = await createTask(token, project.body.project._id, {
+      title: 'Rollback Task',
+    })
+    const originalDeleteMany = Task.deleteMany
+
+    Task.deleteMany = async () => {
+      throw new Error('Injected task deletion failure')
+    }
+
+    try {
+      const response = await request(app)
+        .delete(`/api/projects/${project.body.project._id}`)
+        .set(authHeader(token))
+
+      assert.equal(response.status, 500)
+      assert.notEqual(
+        await Project.exists({ _id: project.body.project._id }),
+        null,
+      )
+      assert.notEqual(await Task.exists({ _id: task.body.task._id }), null)
+    } finally {
+      Task.deleteMany = originalDeleteMany
+    }
+  })
+})
