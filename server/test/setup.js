@@ -1,12 +1,22 @@
 import dotenv from 'dotenv'
+import { execSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import mongoose from 'mongoose'
 import { after, before } from 'node:test'
+import { join } from 'node:path'
 import { fileURLToPath } from 'url'
 
 dotenv.config({
   path: fileURLToPath(new URL('../../.env', import.meta.url)),
   quiet: true,
 })
+
+const clientDirectory = fileURLToPath(new URL('../../client', import.meta.url))
+const clientIndexPath = join(clientDirectory, 'dist', 'index.html')
+
+if (!existsSync(clientIndexPath)) {
+  execSync(`npm --prefix "${clientDirectory}" run build`, { stdio: 'inherit' })
+}
 
 function getDatabaseName(uri) {
   const match = uri.match(/mongodb(?:\+srv)?:\/\/[^/?]+\/([^?]+)/)

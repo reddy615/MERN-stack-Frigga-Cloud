@@ -30,16 +30,42 @@ async function cleanupDatabase() {
 
 beforeEach(cleanupDatabase)
 
-describe('Root health route', () => {
-  test('returns the API landing page HTML', async () => {
+describe('Frontend and health routes', () => {
+  test('returns the React frontend HTML', async () => {
     const response = await request(app).get('/')
 
     assert.equal(response.status, 200)
     assert.match(response.headers['content-type'], /html/)
-    assert.match(response.text, /DevTrack API is Running/)
-    assert.match(response.text, /All Systems Operational/)
-    assert.match(response.text, /href="\/api\/health"/)
-    assert.match(response.text, /Powered by Node\.js, Express\.js and MongoDB/)
+    assert.match(response.text, /<title>DevTrack<\/title>/)
+    assert.match(response.text, /id="root"/)
+  })
+
+  test('serves the React frontend for client-side routes', async () => {
+    for (const route of ['/login', '/register', '/dashboard', '/projects', '/tasks']) {
+      const response = await request(app).get(route)
+
+      assert.equal(response.status, 200, `${route} should return HTTP 200`)
+      assert.match(response.headers['content-type'], /html/)
+      assert.match(response.text, /id="root"/)
+    }
+  })
+
+  test('returns the existing JSON health response', async () => {
+    const response = await request(app).get('/api/health')
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.body, {
+      status: 'ok',
+      service: 'DevTrack API',
+    })
+  })
+
+  test('returns JSON 404 for unknown API routes', async () => {
+    const response = await request(app).get('/api/not-a-route')
+
+    assert.equal(response.status, 404)
+    assert.match(response.headers['content-type'], /json/)
+    assert.deepEqual(response.body, { error: 'Route not found' })
   })
 })
 

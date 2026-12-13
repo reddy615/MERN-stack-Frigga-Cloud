@@ -1,9 +1,8 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import PublicOnlyRoute from './components/PublicOnlyRoute'
 import MainLayout from './layouts/MainLayout'
 import DashboardPage from './pages/DashboardPage'
-import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ProjectsPage from './pages/ProjectsPage'
@@ -14,7 +13,14 @@ function App() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        <Route index element={<HomePage />} />
+        <Route
+          index
+          element={
+            <PublicOnlyRoute>
+              <Navigate to="/login" replace />
+            </PublicOnlyRoute>
+          }
+        />
         <Route
           path="/dashboard"
           element={

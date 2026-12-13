@@ -605,6 +605,30 @@ Frontend preview:
 npm --prefix client run preview
 ```
 
+### Deploying to Render
+
+Create a Render Web Service for this repository and use these commands:
+
+**Build Command**
+
+```bash
+npm run install:all && npm run build:client
+```
+
+**Start Command**
+
+```bash
+npm run start:server
+```
+
+In the Render service dashboard, open **Environment** and add
+`VITE_API_URL` with the value `/api`. This variable must be available during
+the build so the production frontend calls the same-origin Express API.
+Configure the backend's required environment variables (including
+`MONGO_URI` and `JWT_SECRET`) in the same Environment settings; never put
+secret values in the repository. No Render deployment configuration file is
+currently included, so these settings must be entered in the dashboard.
+
 ## 15. Testing
 
 ### Backend Tests
