@@ -4,6 +4,11 @@ DevTrack is a full-stack MERN application for organizing development work.
 It provides authenticated project management, task tracking, dashboard
 analytics, and responsive React interfaces.
 
+- **GitHub Repository:** [reddy615/MERN-stack-Frigga-Cloud](https://github.com/reddy615/MERN-stack-Frigga-Cloud)
+- **Live Demo:** [https://mern-stack-frigga-cloud.onrender.com](https://mern-stack-frigga-cloud.onrender.com)
+
+The application is deployed on Render.
+
 ## 1. Project Overview
 
 DevTrack helps a signed-in user:
@@ -702,64 +707,58 @@ Frontend coverage includes:
 
 ### Verified Test Results
 
-The following counts were verified during development:
+The following results were verified in the current repository:
 
 | Suite | Tests | Passed | Failed | Skipped |
 |---|---:|---:|---:|---:|
-| Backend | 25 | 25 | 0 | 0 |
-| Frontend | 22 | 22 | 0 | 0 |
+| Backend | 42 | 42 | 0 | 0 |
+| Frontend | 29 | 29 | 0 | 0 |
 
 The frontend production build was also verified:
 
-- 709 modules transformed.
+- 706 modules transformed.
 - Build completed successfully.
-
-I re-ran both test commands in the final environment and confirmed the
-documented backend and frontend test counts.
 
 ## 16. Screenshots and Demonstration
 
 ### Application Screenshots
 
-The application screenshots are stored under
-`client/src/screenshots/` and are suitable for public publishing after the
-personal details visible in the original files were redacted.
+Seven screenshots are stored under `client/src/screenshots/`. Four captures
+without visible account details are embedded below. The logged-in dashboard
+and project captures are not embedded because account details remain visible
+in those files; the screenshot assets were not modified.
 
-#### Login Page
+#### Login
 
 ![Login Page](client/src/screenshots/01-login.png)
 
-#### Registration Page
+#### Registration
 
 ![Registration Page](client/src/screenshots/02-register.png)
 
 #### Dashboard
 
-![Dashboard](client/src/screenshots/03-dashboard.png)
+A dashboard screenshot exists, but is not embedded because visible account
+details have not been redacted.
 
-#### Projects Page
+#### Projects
 
-![Projects Page](client/src/screenshots/04-projects.png)
+A projects-page screenshot exists, but is not embedded because visible account
+details have not been redacted.
 
-#### Tasks Page
+#### Tasks
 
 ![Tasks Page](client/src/screenshots/05-tasks.png)
 
-#### Create Project Form
+#### Task Creation
 
-![Create Project Form](client/src/screenshots/06-create-form.png)
+No task-creation screenshot is available. The existing
+`06-create-form.png` shows project creation, not task creation, and is not
+embedded because visible account details have not been redacted.
 
-#### Validation and Error Handling
+#### Form Validation
 
 ![Validation and Error Handling](client/src/screenshots/07-validation.png)
-
-Application demonstration URL:
-
-```text
-[PLACEHOLDER — add a verified public demo URL]
-```
-
-A demo URL was not added because no verified public demo URL is available.
 
 ## 17. AI Development Experience – Code0
 
@@ -832,7 +831,6 @@ substituted for Code0 without separate evidence.
 - Responsive behavior requires manual/browser verification across viewports.
 - The test setup uses a live dedicated MongoDB database.
 - Project deletion transactions require replica-set-capable MongoDB.
-- No public demo URL.
 
 ## 19. Future Improvements
 
@@ -844,7 +842,7 @@ substituted for Code0 without separate evidence.
 - Add CI/CD for tests and builds.
 - Add API rate limiting and request tracing.
 - Add OpenAPI documentation.
-- Add deployment configuration and a verified demo URL.
+- Add committed deployment configuration and further deployment automation.
 
 ## 20. Conclusion
 
