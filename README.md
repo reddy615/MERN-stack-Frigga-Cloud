@@ -705,19 +705,17 @@ Frontend coverage includes:
 - Task create/edit/delete/search/status/priority/error behavior.
 - No-project and no-task states.
 
-### Verified Test Results
+### Testing and Build Results
 
-The following results were verified in the current repository:
+The application was tested using automated frontend and backend test suites.
 
-| Suite | Tests | Passed | Failed | Skipped |
-|---|---:|---:|---:|---:|
-| Backend | 42 | 42 | 0 | 0 |
-| Frontend | 29 | 29 | 0 | 0 |
+| Test / Build | Result | Status |
+|---|---|---|
+| Frontend Tests | 29 passed, 0 failed, 0 skipped | Passed |
+| Backend Tests | 42 passed, 0 failed, 0 skipped | Passed |
+| Production Build | 706 modules transformed | Passed |
 
-The frontend production build was also verified:
-
-- 706 modules transformed.
-- Build completed successfully.
+**Total automated tests passed:** 71.
 
 ## 16. Screenshots and Demonstration
 
