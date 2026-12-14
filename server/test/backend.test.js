@@ -108,6 +108,39 @@ describe('Authentication API', () => {
     const response = await registerUser({ email })
 
     assert.equal(response.status, 409)
+    assert.equal(response.body.error, 'An account with this email already exists')
+  })
+
+  test('normalizes email casing and surrounding whitespace before storing', async () => {
+    const email = uniqueEmail('normalized')
+    const response = await registerUser({ email: `  ${email.toUpperCase()}  ` })
+
+    assert.equal(response.status, 201)
+    assert.equal(response.body.user.email, email)
+    assert.ok(await User.findOne({ email }))
+
+    const duplicate = await registerUser({ email: ` ${email.toUpperCase()} ` })
+    assert.equal(duplicate.status, 409)
+    assert.equal(duplicate.body.error, 'An account with this email already exists')
+  })
+
+  test('does not report a non-email duplicate-key error as an email conflict', async () => {
+    const originalCreate = User.create
+    User.create = async () => {
+      const error = new Error('Duplicate key')
+      error.code = 11000
+      error.keyPattern = { legacyId: 1 }
+      throw error
+    }
+
+    try {
+      const response = await registerUser({ email: uniqueEmail('other-index') })
+
+      assert.equal(response.status, 500)
+      assert.equal(response.body.error, 'Internal server error')
+    } finally {
+      User.create = originalCreate
+    }
   })
 
   test('rejects invalid email', async () => {

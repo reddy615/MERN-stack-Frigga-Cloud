@@ -57,8 +57,16 @@ function validateLogin(email, password) {
   return normalizedEmail
 }
 
+function isDuplicateEmailError(error) {
+  return (
+    error?.code === 11000 &&
+    (Object.hasOwn(error.keyPattern ?? {}, 'email') ||
+      Object.hasOwn(error.keyValue ?? {}, 'email'))
+  )
+}
+
 function handleUserWriteError(error) {
-  if (error?.code === 11000) {
+  if (isDuplicateEmailError(error)) {
     throw createHttpError('An account with this email already exists', 409)
   }
 
