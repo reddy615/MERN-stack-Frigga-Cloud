@@ -1,7 +1,9 @@
 import cors from 'cors'
 import express from 'express'
+import { existsSync } from 'node:fs'
 import helmet from 'helmet'
-import { fileURLToPath } from 'url'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import errorHandler from './middleware/errorHandler.js'
 import notFound from './middleware/notFound.js'
 import authRoutes from './routes/authRoutes.js'
@@ -11,10 +13,16 @@ import projectRoutes from './routes/projectRoutes.js'
 import taskRoutes from './routes/taskRoutes.js'
 
 const app = express()
-const clientDistPath = fileURLToPath(new URL('../../client/dist', import.meta.url))
-const clientIndexPath = fileURLToPath(
-  new URL('../../client/dist/index.html', import.meta.url),
-)
+const serverDirectory = dirname(fileURLToPath(import.meta.url))
+const clientDistPath = resolve(serverDirectory, '../../client/dist')
+const clientIndexPath = resolve(clientDistPath, 'index.html')
+const frontendBuildAvailable = existsSync(clientIndexPath)
+
+if (!frontendBuildAvailable) {
+  console.error(
+    `[DevTrack] Frontend build is missing at "${clientIndexPath}". Run "npm run install:all && npm run build:client" from the repository root before starting the server.`,
+  )
+}
 
 app.use(helmet())
 app.use(
@@ -38,6 +46,13 @@ app.use((request, response, next) => {
 
   if (request.method !== 'GET' || isApiRequest) {
     return next()
+  }
+
+  if (!frontendBuildAvailable) {
+    return response
+      .status(503)
+      .type('text/plain')
+      .send('DevTrack frontend build is unavailable. Check the deployment build logs.')
   }
 
   response.sendFile(clientIndexPath)

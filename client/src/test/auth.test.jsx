@@ -45,6 +45,25 @@ beforeEach(() => {
 })
 
 describe('Authentication UI', () => {
+  test('redirects unauthenticated users from the root route to login', async () => {
+    renderWithRouter(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+  })
+
+  test('redirects authenticated users from the root route to the dashboard', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        user: { _id: '1', name: 'Test User', email: 'test@example.com', role: 'user' },
+      },
+    })
+    renderWithRouter(<App />, { authenticated: true })
+
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back, Test User' }),
+    ).toBeInTheDocument()
+  })
+
   test('renders login form with accessible labels', () => {
     renderWithRouter(<App />, { route: '/login' })
 

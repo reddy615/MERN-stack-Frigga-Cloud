@@ -607,14 +607,11 @@ npm --prefix client run preview
 
 ### Deploying to Render
 
-The root-level `render.yaml` configures the service to use the repository root
-(`.`) as its working directory, build the React frontend, and then start the
-Express backend. For a service already created in Render, either sync this
-Blueprint with the existing service or apply the equivalent settings in the
-service dashboard.
+Update the existing Render Web Service in its dashboard; do not create a new
+Blueprint or Web Service for this repository.
 
-Set **Root Directory** to `.` (or leave it blank to use the repository root).
-Do not set it to `server`; the deployment commands use the root `package.json`.
+In **Settings**, leave **Root Directory** blank to use the repository root. Do
+not set it to `server`; the build and start commands use the root `package.json`.
 
 **Build Command**
 
@@ -628,14 +625,19 @@ npm run install:all && npm run build:client
 npm run start:server
 ```
 
-The Vite build writes to `client/dist`; the build command must finish
-successfully before the start command runs. The Blueprint sets `VITE_API_URL`
-to `/api`, which must be available during the build so the production frontend
-calls the same-origin Express API.
+The build command installs from the checked-in client and server lockfiles,
+builds the React frontend, and verifies that `client/dist/index.html` and its
+bundled assets exist. Build failure stops deployment before the server starts.
 
-Set `MONGO_URI` and `JWT_SECRET` in the Render service's **Environment**
-settings. They are intentionally marked `sync: false` in the Blueprint so
-their values are not stored in the repository.
+In the existing service's **Environment** settings, set `VITE_API_URL` to
+`/api` so the production frontend calls the same-origin Express API. This
+variable is read at build time. Ensure `MONGO_URI`, `JWT_SECRET`, and
+`JWT_EXPIRES_IN` are also configured for the backend; the latter is required
+by token creation (for example, `1h`). Preserve the existing secret values and
+do not copy them into the repository.
+
+Render supplies `PORT`. `CLIENT_ORIGIN` is optional when the frontend and API
+are served from the same origin.
 
 ## 15. Testing
 

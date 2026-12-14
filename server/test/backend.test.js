@@ -40,6 +40,24 @@ describe('Frontend and health routes', () => {
     assert.match(response.text, /id="root"/)
   })
 
+  test('serves the generated frontend JavaScript and CSS assets', async () => {
+    const indexResponse = await request(app).get('/')
+    const assetPaths = Array.from(
+      indexResponse.text.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g),
+      (match) => match[1],
+    )
+    const javascriptPath = assetPaths.find((path) => path.endsWith('.js'))
+    const stylesheetPath = assetPaths.find((path) => path.endsWith('.css'))
+
+    assert.ok(javascriptPath, 'the frontend HTML should reference a JavaScript bundle')
+    assert.ok(stylesheetPath, 'the frontend HTML should reference a stylesheet')
+
+    for (const assetPath of [javascriptPath, stylesheetPath]) {
+      const assetResponse = await request(app).get(assetPath)
+      assert.equal(assetResponse.status, 200, `${assetPath} should be served`)
+    }
+  })
+
   test('serves the React frontend for client-side routes', async () => {
     for (const route of ['/login', '/register', '/dashboard', '/projects', '/tasks']) {
       const response = await request(app).get(route)
