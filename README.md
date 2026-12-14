@@ -721,6 +721,8 @@ The frontend production build was also verified:
 
 ## 16. Screenshots and Demonstration
 
+**Live Demo:** [Open DevTrack](https://mern-stack-frigga-cloud.onrender.com) (deployed on Render)
+
 ### Application Screenshots
 
 Seven screenshots are stored under `client/src/screenshots/`. Four captures
