@@ -11,6 +11,7 @@ import connectDatabase, {
 import Project from '../src/models/Project.js'
 import Task from '../src/models/Task.js'
 import User from '../src/models/User.js'
+import { getTokenConfigurationDiagnostics } from '../src/services/tokenService.js'
 import {
   authHeader,
   createAuthenticatedUser,
@@ -445,6 +446,66 @@ describe('Authentication API', () => {
 
     const payload = jwt.verify(response.body.token, process.env.JWT_SECRET)
     assert.equal(payload.id, response.body.user._id)
+  })
+
+  test('returns a validation error when login email or password is missing', async () => {
+    const missingEmail = await request(app)
+      .post('/api/auth/login')
+      .send({ password: PASSWORD })
+    const missingPassword = await request(app)
+      .post('/api/auth/login')
+      .send({ email: uniqueEmail('missing-password') })
+
+    assert.equal(missingEmail.status, 400)
+    assert.equal(missingEmail.body.error, 'Email and password are required')
+    assert.equal(missingPassword.status, 400)
+    assert.equal(missingPassword.body.error, 'Email and password are required')
+  })
+
+  test('reports invalid JWT expiry configuration without logging its value', async () => {
+    const email = uniqueEmail('invalid-jwt-config')
+    await registerUser({ email })
+    const originalExpiresIn = process.env.JWT_EXPIRES_IN
+    const originalError = console.error
+    let diagnostic
+    process.env.JWT_EXPIRES_IN = 'invalid-expiry-value'
+    console.error = (message, metadata) => {
+      if (message === '[auth.login] failed') {
+        diagnostic = metadata
+      }
+    }
+
+    try {
+      const response = await loginUser({ email })
+
+      assert.equal(response.status, 500)
+      assert.deepEqual(diagnostic, {
+        stage: 'create-token',
+        errorName: 'Error',
+        code: 'unavailable',
+        databaseName: mongoose.connection.name,
+        collectionName: User.collection.collectionName,
+        jwtSecretConfigured: true,
+        jwtExpiresInConfigured: true,
+        jwtExpiresInValid: false,
+      })
+      assert.equal(JSON.stringify(diagnostic).includes('invalid-expiry-value'), false)
+    } finally {
+      process.env.JWT_EXPIRES_IN = originalExpiresIn
+      console.error = originalError
+    }
+  })
+
+  test('reports token configuration status without exposing secret values', () => {
+    const diagnostics = getTokenConfigurationDiagnostics()
+
+    assert.deepEqual(diagnostics, {
+      jwtSecretConfigured: true,
+      jwtExpiresInConfigured: true,
+      jwtExpiresInValid: true,
+    })
+    assert.equal(JSON.stringify(diagnostics).includes(process.env.JWT_SECRET), false)
+    assert.equal(JSON.stringify(diagnostics).includes(process.env.JWT_EXPIRES_IN), false)
   })
 
   test('uses generic errors for wrong password and unknown email', async () => {

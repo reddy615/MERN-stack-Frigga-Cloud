@@ -1,6 +1,9 @@
 import User from '../models/User.js'
 import { findUserByNormalizedEmail } from '../config/database.js'
-import { createAccessToken } from '../services/tokenService.js'
+import {
+  createAccessToken,
+  getTokenConfigurationDiagnostics,
+} from '../services/tokenService.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -197,25 +200,47 @@ export async function register(request, response, next) {
 }
 
 export async function login(request, response, next) {
+  let stage = 'validate-input'
+
   try {
     const { email, password } = request.body || {}
     const normalizedEmail = validateLogin(email, password)
+
+    stage = 'find-user'
     const user = await User.findOne({ email: normalizedEmail }).select('+password')
 
-    if (!user || !(await user.comparePassword(password))) {
+    if (!user) {
       throw createHttpError('Invalid email or password', 401)
     }
 
+    stage = 'compare-password'
+    if (!(await user.comparePassword(password))) {
+      throw createHttpError('Invalid email or password', 401)
+    }
+
+    stage = 'create-token'
     const token = createAccessToken({
       id: user._id.toString(),
       role: user.role,
     })
 
+    stage = 'serialize-response'
     response.status(200).json({
       token,
       user: user.toJSON(),
     })
   } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) {
+      console.error('[auth.login] failed', {
+        stage,
+        errorName: error.name || 'Error',
+        code: error.code ?? 'unavailable',
+        databaseName: User.db.name || 'unavailable',
+        collectionName: User.collection.collectionName,
+        ...(stage === 'create-token' ? getTokenConfigurationDiagnostics() : {}),
+      })
+    }
+
     next(error)
   }
 }

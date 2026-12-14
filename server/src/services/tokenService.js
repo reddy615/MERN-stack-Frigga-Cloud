@@ -24,6 +24,27 @@ function getJwtExpiresIn() {
   return expiresIn
 }
 
+export function getTokenConfigurationDiagnostics() {
+  const secret = process.env.JWT_SECRET
+  const expiresIn = process.env.JWT_EXPIRES_IN
+  let expiresInValid = null
+
+  if (secret && expiresIn) {
+    try {
+      jwt.sign({ diagnostic: true }, secret, { expiresIn })
+      expiresInValid = true
+    } catch {
+      expiresInValid = false
+    }
+  }
+
+  return {
+    jwtSecretConfigured: Boolean(secret),
+    jwtExpiresInConfigured: Boolean(expiresIn),
+    jwtExpiresInValid: expiresInValid,
+  }
+}
+
 export function createAccessToken(payload) {
   return jwt.sign(payload, getJwtSecret(), {
     expiresIn: getJwtExpiresIn(),
