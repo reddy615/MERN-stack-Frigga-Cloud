@@ -57,15 +57,78 @@ function validateLogin(email, password) {
   return normalizedEmail
 }
 
-function isDuplicateEmailError(error) {
-  return (
-    error?.code === 11000 &&
-    (Object.hasOwn(error.keyPattern ?? {}, 'email') ||
-      Object.hasOwn(error.keyValue ?? {}, 'email'))
+function getDuplicateIndexName(error) {
+  if (typeof error?.indexName === 'string') {
+    return error.indexName
+  }
+
+  if (typeof error?.index === 'string') {
+    return error.index
+  }
+
+  const message = [error?.message, error?.errmsg].find(
+    (candidate) => typeof candidate === 'string',
   )
+  const match = message?.match(/\bindex:\s+([^\s]+)\s+dup key:/i)
+
+  return match?.[1]
+}
+
+function hasOnlyEmailField(fields) {
+  const fieldNames = Object.keys(fields ?? {})
+  return fieldNames.length === 1 && fieldNames[0] === 'email'
+}
+
+function isEmailUniqueIndex(indexName) {
+  if (!indexName) {
+    return false
+  }
+
+  return User.schema.indexes().some(([fields, options]) => {
+    if (options.unique !== true || !hasOnlyEmailField(fields)) {
+      return false
+    }
+
+    const schemaIndexName =
+      options.name ??
+      Object.entries(fields)
+        .map(([field, direction]) => `${field}_${direction}`)
+        .join('_')
+
+    return schemaIndexName === indexName
+  })
+}
+
+function isDuplicateEmailError(error) {
+  if (error?.code !== 11000) {
+    return false
+  }
+
+  if (error.keyPattern && Object.keys(error.keyPattern).length > 0) {
+    return hasOnlyEmailField(error.keyPattern)
+  }
+
+  if (error.keyValue && Object.keys(error.keyValue).length > 0) {
+    return hasOnlyEmailField(error.keyValue)
+  }
+
+  return isEmailUniqueIndex(getDuplicateIndexName(error))
+}
+
+function logDuplicateKeyDiagnostic(error) {
+  console.warn('[auth.register] MongoDB duplicate-key error', {
+    code: error.code,
+    indexName: getDuplicateIndexName(error) || 'unavailable',
+    keyPatternFields: Object.keys(error.keyPattern ?? {}),
+    keyValueFields: Object.keys(error.keyValue ?? {}),
+  })
 }
 
 function handleUserWriteError(error) {
+  if (error?.code === 11000) {
+    logDuplicateKeyDiagnostic(error)
+  }
+
   if (isDuplicateEmailError(error)) {
     throw createHttpError('An account with this email already exists', 409)
   }

@@ -151,6 +151,23 @@ describe('Authentication UI', () => {
     })
   })
 
+  test('shows unrelated registration API errors without converting them to email conflicts', async () => {
+    const user = userEvent.setup()
+    api.post.mockRejectedValue({
+      response: { data: { error: 'Internal server error' } },
+    })
+    renderWithRouter(<App />, { route: '/register' })
+
+    await user.type(screen.getByLabelText('Name'), 'Test User')
+    await user.type(screen.getByLabelText('Email'), 'new@example.com')
+    await user.type(screen.getByLabelText('Password'), 'password123')
+    await user.type(screen.getByLabelText('Confirm password'), 'password123')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Internal server error')
+    expect(screen.queryByText('An account with this email already exists')).not.toBeInTheDocument()
+  })
+
   test('redirects unauthenticated protected routes to login', async () => {
     api.get.mockResolvedValue({ data: { user: null } })
     renderWithRouter(<App />, { route: '/dashboard' })

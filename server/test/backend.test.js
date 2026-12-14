@@ -105,10 +105,63 @@ describe('Authentication API', () => {
   test('rejects duplicate email registration', async () => {
     const email = uniqueEmail('duplicate')
     await registerUser({ email })
-    const response = await registerUser({ email })
+    const originalWarn = console.warn
+    let diagnostic
+    console.warn = (message, metadata) => {
+      if (message === '[auth.register] MongoDB duplicate-key error') {
+        diagnostic = metadata
+      }
+    }
 
-    assert.equal(response.status, 409)
-    assert.equal(response.body.error, 'An account with this email already exists')
+    try {
+      const response = await registerUser({ email })
+      assert.equal(response.status, 409)
+      assert.equal(response.body.error, 'An account with this email already exists')
+    } finally {
+      console.warn = originalWarn
+    }
+
+    assert.deepEqual(diagnostic, {
+      code: 11000,
+      indexName: 'email_1',
+      keyPatternFields: ['email'],
+      keyValueFields: ['email'],
+    })
+    assert.equal(JSON.stringify(diagnostic).includes(email), false)
+  })
+
+  test('classifies duplicate email errors from keyValue and index-name metadata', async () => {
+    const duplicateErrors = [
+      Object.assign(new Error('Duplicate key'), {
+        code: 11000,
+        keyValue: { email: 'redacted@example.com' },
+      }),
+      Object.assign(new Error('Duplicate key'), {
+        code: 11000,
+        indexName: 'email_1',
+      }),
+      Object.assign(
+        new Error(
+          'E11000 duplicate key error collection: users index: email_1 dup key: { email: "redacted@example.com" }',
+        ),
+        { code: 11000 },
+      ),
+    ]
+
+    for (const duplicateError of duplicateErrors) {
+      const originalCreate = User.create
+      User.create = async () => {
+        throw duplicateError
+      }
+
+      try {
+        const response = await registerUser({ email: uniqueEmail('metadata') })
+        assert.equal(response.status, 409)
+        assert.equal(response.body.error, 'An account with this email already exists')
+      } finally {
+        User.create = originalCreate
+      }
+    }
   })
 
   test('normalizes email casing and surrounding whitespace before storing', async () => {
