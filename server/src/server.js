@@ -9,10 +9,6 @@ dotenv.config({
 const { default: app } = await import('./app.js')
 const port = Number(process.env.PORT) || 5000
 
-function redactMongoCredentials(message) {
-  return message.replace(/mongodb(?:\+srv)?:\/\/[^@\s]+@/gi, 'mongodb://[redacted]@')
-}
-
 async function startServer() {
   try {
     await connectDatabase()
@@ -20,8 +16,10 @@ async function startServer() {
       console.log(`DevTrack server listening on http://localhost:${port}`)
     })
   } catch (error) {
-    const errorMessage = redactMongoCredentials(error.message || 'Unknown connection error')
-    console.error(`MongoDB connection failed (${error.name || 'Error'}): ${errorMessage}`)
+    console.error('MongoDB connection failed', {
+      name: error.name || 'Error',
+      code: error.code ?? 'unavailable',
+    })
     process.exitCode = 1
   }
 }

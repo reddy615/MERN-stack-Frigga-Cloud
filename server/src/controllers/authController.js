@@ -115,18 +115,33 @@ function isDuplicateEmailError(error) {
   return isEmailUniqueIndex(getDuplicateIndexName(error))
 }
 
-function logDuplicateKeyDiagnostic(error) {
+function getRegistrationDatabaseInfo() {
+  return {
+    databaseName: User.db.name || 'unavailable',
+    collectionName: User.collection.collectionName,
+  }
+}
+
+async function logDuplicateKeyDiagnostic(error, normalizedEmail) {
+  let emailExists = null
+
+  try {
+    emailExists = Boolean(await User.exists({ email: normalizedEmail }))
+  } catch {
+    emailExists = null
+  }
+
   console.warn('[auth.register] MongoDB duplicate-key error', {
-    code: error.code,
+    ...getRegistrationDatabaseInfo(),
+    emailExists,
     indexName: getDuplicateIndexName(error) || 'unavailable',
-    keyPatternFields: Object.keys(error.keyPattern ?? {}),
-    keyValueFields: Object.keys(error.keyValue ?? {}),
+    code: error.code,
   })
 }
 
-function handleUserWriteError(error) {
+async function handleUserWriteError(error, normalizedEmail) {
   if (error?.code === 11000) {
-    logDuplicateKeyDiagnostic(error)
+    await logDuplicateKeyDiagnostic(error, normalizedEmail)
   }
 
   if (isDuplicateEmailError(error)) {
@@ -142,9 +157,21 @@ function handleUserWriteError(error) {
 }
 
 export async function register(request, response, next) {
+  let normalizedEmail
+
   try {
     const { name, email, password } = request.body || {}
-    const normalizedEmail = validateRegistration(name, email, password)
+    normalizedEmail = validateRegistration(name, email, password)
+    const emailExists = Boolean(await User.exists({ email: normalizedEmail }))
+
+    console.info('[auth.register] normalized email lookup', {
+      ...getRegistrationDatabaseInfo(),
+      emailExists,
+    })
+
+    if (emailExists) {
+      throw createHttpError('An account with this email already exists', 409)
+    }
 
     const user = await User.create({
       name,
@@ -155,7 +182,7 @@ export async function register(request, response, next) {
     response.status(201).json({ user: user.toJSON() })
   } catch (error) {
     try {
-      handleUserWriteError(error)
+      await handleUserWriteError(error, normalizedEmail)
     } catch (handledError) {
       next(handledError)
     }

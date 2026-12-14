@@ -4,6 +4,9 @@ import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import request from 'supertest'
 import app from '../src/app.js'
+import connectDatabase, {
+  getUserDatabaseDiagnostics,
+} from '../src/config/database.js'
 import Project from '../src/models/Project.js'
 import Task from '../src/models/Task.js'
 import User from '../src/models/User.js'
@@ -87,15 +90,67 @@ describe('Frontend and health routes', () => {
   })
 })
 
+describe('Database diagnostics', () => {
+  test('reports the connected test database, User collection, and unique email index', async () => {
+    const diagnostics = await getUserDatabaseDiagnostics()
+
+    assert.strictEqual(User.db, mongoose.connection)
+    assert.equal(diagnostics.connected, true)
+    assert.equal(diagnostics.databaseName, mongoose.connection.name)
+    assert.equal(diagnostics.collectionName, User.collection.collectionName)
+    assert.equal(diagnostics.emailUniqueIndexExists, true)
+  })
+
+  test('propagates MongoDB connection failures', async () => {
+    const originalConnect = mongoose.connect
+    const expectedError = Object.assign(new Error('simulated connection failure'), {
+      name: 'MongoServerSelectionError',
+      code: 'ECONNREFUSED',
+    })
+    let receivedUri
+    mongoose.connect = async (uri) => {
+      receivedUri = uri
+      throw expectedError
+    }
+
+    try {
+      await assert.rejects(connectDatabase(), (error) => error === expectedError)
+    } finally {
+      mongoose.connect = originalConnect
+    }
+
+    assert.equal(receivedUri, process.env.TEST_MONGO_URI)
+  })
+})
+
 describe('Authentication API', () => {
   test('registers a user and hashes the password', async () => {
     const email = uniqueEmail('register')
-    const response = await registerUser({ email, password: PASSWORD })
+    const originalInfo = console.info
+    let lookupDiagnostic
+    console.info = (message, metadata) => {
+      if (message === '[auth.register] normalized email lookup') {
+        lookupDiagnostic = metadata
+      }
+    }
+
+    let response
+    try {
+      response = await registerUser({ email, password: PASSWORD })
+    } finally {
+      console.info = originalInfo
+    }
 
     assert.equal(response.status, 201)
     assert.equal(response.body.user.email, email)
     assert.equal(response.body.user.role, 'user')
     assert.equal('password' in response.body.user, false)
+    assert.deepEqual(lookupDiagnostic, {
+      databaseName: mongoose.connection.name,
+      collectionName: User.collection.collectionName,
+      emailExists: false,
+    })
+    assert.equal(JSON.stringify(lookupDiagnostic).includes(email), false)
 
     const storedUser = await User.findOne({ email }).select('+password')
     assert.notEqual(storedUser.password, PASSWORD)
@@ -105,10 +160,10 @@ describe('Authentication API', () => {
   test('rejects duplicate email registration', async () => {
     const email = uniqueEmail('duplicate')
     await registerUser({ email })
-    const originalWarn = console.warn
+    const originalInfo = console.info
     let diagnostic
-    console.warn = (message, metadata) => {
-      if (message === '[auth.register] MongoDB duplicate-key error') {
+    console.info = (message, metadata) => {
+      if (message === '[auth.register] normalized email lookup') {
         diagnostic = metadata
       }
     }
@@ -118,16 +173,104 @@ describe('Authentication API', () => {
       assert.equal(response.status, 409)
       assert.equal(response.body.error, 'An account with this email already exists')
     } finally {
+      console.info = originalInfo
+    }
+
+    assert.deepEqual(diagnostic, {
+      databaseName: mongoose.connection.name,
+      collectionName: User.collection.collectionName,
+      emailExists: true,
+    })
+    assert.equal(JSON.stringify(diagnostic).includes(email), false)
+  })
+
+  test('diagnoses a duplicate-key race and checks whether the email now exists', async () => {
+    const email = uniqueEmail('duplicate-race')
+    await registerUser({ email })
+    const originalExists = User.exists
+    const originalWarn = console.warn
+    let lookupCount = 0
+    let duplicateDiagnostic
+    User.exists = async function exists(filter) {
+      lookupCount += 1
+      if (lookupCount === 1) {
+        return null
+      }
+      return originalExists.call(this, filter)
+    }
+    console.warn = (message, metadata) => {
+      if (message === '[auth.register] MongoDB duplicate-key error') {
+        duplicateDiagnostic = metadata
+      }
+    }
+
+    try {
+      const response = await registerUser({ email })
+      assert.equal(response.status, 409)
+      assert.equal(response.body.error, 'An account with this email already exists')
+    } finally {
+      User.exists = originalExists
+      console.warn = originalWarn
+    }
+
+    assert.deepEqual(duplicateDiagnostic, {
+      databaseName: mongoose.connection.name,
+      collectionName: User.collection.collectionName,
+      emailExists: true,
+      indexName: 'email_1',
+      code: 11000,
+    })
+    assert.equal(JSON.stringify(duplicateDiagnostic).includes(email), false)
+  })
+
+  test('logs only safe metadata when the email lookup is false but the email index rejects creation', async () => {
+    const email = uniqueEmail('index-conflict')
+    const originalExists = User.exists
+    const originalCreate = User.create
+    const originalWarn = console.warn
+    let diagnostic
+    User.exists = async () => null
+    User.create = async () => {
+      const error = new Error(
+        'E11000 duplicate key error collection: users index: email_1 dup key: { email: "private@example.com" }',
+      )
+      error.code = 11000
+      error.keyPattern = { email: 1 }
+      error.keyValue = { email: 'private@example.com' }
+      throw error
+    }
+    console.warn = (message, metadata) => {
+      if (message === '[auth.register] MongoDB duplicate-key error') {
+        diagnostic = metadata
+      }
+    }
+
+    try {
+      const response = await registerUser({ email })
+
+      assert.equal(response.status, 409)
+    } finally {
+      User.exists = originalExists
+      User.create = originalCreate
       console.warn = originalWarn
     }
 
     assert.deepEqual(diagnostic, {
-      code: 11000,
+      databaseName: mongoose.connection.name,
+      collectionName: User.collection.collectionName,
+      emailExists: false,
       indexName: 'email_1',
-      keyPatternFields: ['email'],
-      keyValueFields: ['email'],
+      code: 11000,
     })
     assert.equal(JSON.stringify(diagnostic).includes(email), false)
+    assert.equal(JSON.stringify(diagnostic).includes('private@example.com'), false)
+    assert.deepEqual(Object.keys(diagnostic).sort(), [
+      'code',
+      'collectionName',
+      'databaseName',
+      'emailExists',
+      'indexName',
+    ])
   })
 
   test('classifies duplicate email errors from keyValue and index-name metadata', async () => {
@@ -193,6 +336,36 @@ describe('Authentication API', () => {
       assert.equal(response.body.error, 'Internal server error')
     } finally {
       User.create = originalCreate
+    }
+  })
+
+  test('returns a server error when the normalized email lookup fails', async () => {
+    const originalExists = User.exists
+    const originalCreate = User.create
+    const originalError = console.error
+    let createCalled = false
+    console.error = () => {}
+    User.exists = async () => {
+      const error = new Error('database connection unavailable')
+      error.name = 'MongoNetworkError'
+      error.code = 'ECONNRESET'
+      throw error
+    }
+    User.create = async () => {
+      createCalled = true
+      throw new Error('User.create should not run after lookup failure')
+    }
+
+    try {
+      const response = await registerUser({ email: uniqueEmail('lookup-failure') })
+
+      assert.equal(response.status, 500)
+      assert.deepEqual(response.body, { error: 'Internal server error' })
+      assert.equal(createCalled, false)
+    } finally {
+      User.exists = originalExists
+      User.create = originalCreate
+      console.error = originalError
     }
   })
 
