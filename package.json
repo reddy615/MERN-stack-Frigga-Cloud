@@ -7,7 +7,7 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "install:all": "npm --prefix client ci && npm --prefix server ci",
+    "install:all": "npm --prefix client ci --include=dev && npm --prefix server ci --include=dev",
     "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
     "build:client": "npm --prefix client run build && node scripts/verify-client-build.js",

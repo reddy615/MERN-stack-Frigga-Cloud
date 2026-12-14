@@ -626,8 +626,9 @@ npm run start:server
 ```
 
 The build command installs from the checked-in client and server lockfiles,
-builds the React frontend, and verifies that `client/dist/index.html` and its
-bundled assets exist. Build failure stops deployment before the server starts.
+including client development dependencies because Vite is a build tool, builds
+the React frontend, and verifies that `client/dist/index.html` and its bundled
+assets exist. Build failure stops deployment before the server starts.
 
 In the existing service's **Environment** settings, set `VITE_API_URL` to
 `/api` so the production frontend calls the same-origin Express API. This
