@@ -12,6 +12,30 @@ function isUniqueEmailIndex(index) {
   )
 }
 
+function getEmailUniqueIndexDiagnostics(indexes) {
+  return indexes.filter(isUniqueEmailIndex).map((index) => ({
+    name: index.name,
+    key: index.key,
+    unique: index.unique,
+    collation: index.collation ?? null,
+  }))
+}
+
+export async function findUserByNormalizedEmail(
+  normalizedEmail,
+  collection = User.collection,
+) {
+  const indexes = await collection.indexes()
+  const emailIndex = indexes.find(isUniqueEmailIndex)
+  const options = { projection: { _id: 1 } }
+
+  if (emailIndex?.collation) {
+    options.collation = emailIndex.collation
+  }
+
+  return Boolean(await collection.findOne({ email: normalizedEmail }, options))
+}
+
 export async function getUserDatabaseDiagnostics(normalizedEmail) {
   const connection = User.db
   const connected = connection.readyState === 1
@@ -32,7 +56,9 @@ export async function getUserDatabaseDiagnostics(normalizedEmail) {
 
   try {
     const indexes = await User.collection.indexes()
-    diagnostics.emailUniqueIndexExists = indexes.some(isUniqueEmailIndex)
+    const emailIndexes = getEmailUniqueIndexDiagnostics(indexes)
+    diagnostics.emailUniqueIndexExists = emailIndexes.length > 0
+    diagnostics.emailUniqueIndexes = emailIndexes
   } catch (error) {
     console.error('[database] User index inspection failed', {
       name: error.name || 'Error',
@@ -41,7 +67,7 @@ export async function getUserDatabaseDiagnostics(normalizedEmail) {
   }
 
   if (normalizedEmail !== undefined) {
-    diagnostics.emailExists = Boolean(await User.exists({ email: normalizedEmail }))
+    diagnostics.emailExists = await findUserByNormalizedEmail(normalizedEmail)
   }
 
   return diagnostics
@@ -49,7 +75,7 @@ export async function getUserDatabaseDiagnostics(normalizedEmail) {
 
 async function connectDatabase() {
   await mongoose.connect(process.env.MONGO_URI)
-  if (User.db !== mongoose.connection) {
+  if (User.db !== mongoose.connection || User.collection.conn !== User.db) {
     throw new Error('User model is not bound to the active MongoDB connection')
   }
 

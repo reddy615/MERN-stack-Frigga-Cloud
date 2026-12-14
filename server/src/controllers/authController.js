@@ -1,4 +1,5 @@
 import User from '../models/User.js'
+import { findUserByNormalizedEmail } from '../config/database.js'
 import { createAccessToken } from '../services/tokenService.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -122,26 +123,31 @@ function getRegistrationDatabaseInfo() {
   }
 }
 
-async function logDuplicateKeyDiagnostic(error, normalizedEmail) {
-  let emailExists = null
+async function logDuplicateKeyDiagnostic(
+  error,
+  normalizedEmail,
+  emailExistsBefore,
+) {
+  let emailExistsAfter = null
 
   try {
-    emailExists = Boolean(await User.exists({ email: normalizedEmail }))
+    emailExistsAfter = await findUserByNormalizedEmail(normalizedEmail)
   } catch {
-    emailExists = null
+    emailExistsAfter = null
   }
 
   console.warn('[auth.register] MongoDB duplicate-key error', {
     ...getRegistrationDatabaseInfo(),
-    emailExists,
+    emailExistsBefore,
+    emailExistsAfter,
     indexName: getDuplicateIndexName(error) || 'unavailable',
     code: error.code,
   })
 }
 
-async function handleUserWriteError(error, normalizedEmail) {
+async function handleUserWriteError(error, normalizedEmail, emailExistsBefore) {
   if (error?.code === 11000) {
-    await logDuplicateKeyDiagnostic(error, normalizedEmail)
+    await logDuplicateKeyDiagnostic(error, normalizedEmail, emailExistsBefore)
   }
 
   if (isDuplicateEmailError(error)) {
@@ -158,18 +164,19 @@ async function handleUserWriteError(error, normalizedEmail) {
 
 export async function register(request, response, next) {
   let normalizedEmail
+  let emailExistsBefore
 
   try {
     const { name, email, password } = request.body || {}
     normalizedEmail = validateRegistration(name, email, password)
-    const emailExists = Boolean(await User.exists({ email: normalizedEmail }))
+    emailExistsBefore = await findUserByNormalizedEmail(normalizedEmail)
 
     console.info('[auth.register] normalized email lookup', {
       ...getRegistrationDatabaseInfo(),
-      emailExists,
+      emailExistsBefore,
     })
 
-    if (emailExists) {
+    if (emailExistsBefore) {
       throw createHttpError('An account with this email already exists', 409)
     }
 
@@ -182,7 +189,7 @@ export async function register(request, response, next) {
     response.status(201).json({ user: user.toJSON() })
   } catch (error) {
     try {
-      await handleUserWriteError(error, normalizedEmail)
+      await handleUserWriteError(error, normalizedEmail, emailExistsBefore)
     } catch (handledError) {
       next(handledError)
     }

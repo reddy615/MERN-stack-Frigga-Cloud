@@ -5,6 +5,7 @@ import mongoose from 'mongoose'
 import request from 'supertest'
 import app from '../src/app.js'
 import connectDatabase, {
+  findUserByNormalizedEmail,
   getUserDatabaseDiagnostics,
 } from '../src/config/database.js'
 import Project from '../src/models/Project.js'
@@ -95,10 +96,39 @@ describe('Database diagnostics', () => {
     const diagnostics = await getUserDatabaseDiagnostics()
 
     assert.strictEqual(User.db, mongoose.connection)
+    assert.strictEqual(User.collection.conn, User.db)
     assert.equal(diagnostics.connected, true)
     assert.equal(diagnostics.databaseName, mongoose.connection.name)
     assert.equal(diagnostics.collectionName, User.collection.collectionName)
     assert.equal(diagnostics.emailUniqueIndexExists, true)
+    assert.deepEqual(diagnostics.emailUniqueIndexes, [
+      {
+        name: 'email_1',
+        key: { email: 1 },
+        unique: true,
+        collation: null,
+      },
+    ])
+  })
+
+  test('matches normalized emails using the unique index collation', async () => {
+    const collectionName = `registration_collation_${Date.now()}`
+    const collection = User.db.collection(collectionName)
+
+    try {
+      await collection.createIndex(
+        { email: 1 },
+        { unique: true, collation: { locale: 'en', strength: 2 } },
+      )
+      await collection.insertOne({ email: 'Existing@Example.com' })
+
+      assert.equal(
+        await findUserByNormalizedEmail('existing@example.com', collection),
+        true,
+      )
+    } finally {
+      await collection.drop()
+    }
   })
 
   test('propagates MongoDB connection failures', async () => {
@@ -148,7 +178,7 @@ describe('Authentication API', () => {
     assert.deepEqual(lookupDiagnostic, {
       databaseName: mongoose.connection.name,
       collectionName: User.collection.collectionName,
-      emailExists: false,
+      emailExistsBefore: false,
     })
     assert.equal(JSON.stringify(lookupDiagnostic).includes(email), false)
 
@@ -179,7 +209,7 @@ describe('Authentication API', () => {
     assert.deepEqual(diagnostic, {
       databaseName: mongoose.connection.name,
       collectionName: User.collection.collectionName,
-      emailExists: true,
+      emailExistsBefore: true,
     })
     assert.equal(JSON.stringify(diagnostic).includes(email), false)
   })
@@ -187,16 +217,16 @@ describe('Authentication API', () => {
   test('diagnoses a duplicate-key race and checks whether the email now exists', async () => {
     const email = uniqueEmail('duplicate-race')
     await registerUser({ email })
-    const originalExists = User.exists
+    const originalFindOne = User.collection.findOne
     const originalWarn = console.warn
     let lookupCount = 0
     let duplicateDiagnostic
-    User.exists = async function exists(filter) {
+    User.collection.findOne = async function findOne(filter, options) {
       lookupCount += 1
       if (lookupCount === 1) {
         return null
       }
-      return originalExists.call(this, filter)
+      return originalFindOne.call(this, filter, options)
     }
     console.warn = (message, metadata) => {
       if (message === '[auth.register] MongoDB duplicate-key error') {
@@ -209,14 +239,15 @@ describe('Authentication API', () => {
       assert.equal(response.status, 409)
       assert.equal(response.body.error, 'An account with this email already exists')
     } finally {
-      User.exists = originalExists
+      User.collection.findOne = originalFindOne
       console.warn = originalWarn
     }
 
     assert.deepEqual(duplicateDiagnostic, {
       databaseName: mongoose.connection.name,
       collectionName: User.collection.collectionName,
-      emailExists: true,
+      emailExistsBefore: false,
+      emailExistsAfter: true,
       indexName: 'email_1',
       code: 11000,
     })
@@ -225,11 +256,11 @@ describe('Authentication API', () => {
 
   test('logs only safe metadata when the email lookup is false but the email index rejects creation', async () => {
     const email = uniqueEmail('index-conflict')
-    const originalExists = User.exists
+    const originalFindOne = User.collection.findOne
     const originalCreate = User.create
     const originalWarn = console.warn
     let diagnostic
-    User.exists = async () => null
+    User.collection.findOne = async () => null
     User.create = async () => {
       const error = new Error(
         'E11000 duplicate key error collection: users index: email_1 dup key: { email: "private@example.com" }',
@@ -250,7 +281,7 @@ describe('Authentication API', () => {
 
       assert.equal(response.status, 409)
     } finally {
-      User.exists = originalExists
+      User.collection.findOne = originalFindOne
       User.create = originalCreate
       console.warn = originalWarn
     }
@@ -258,7 +289,8 @@ describe('Authentication API', () => {
     assert.deepEqual(diagnostic, {
       databaseName: mongoose.connection.name,
       collectionName: User.collection.collectionName,
-      emailExists: false,
+      emailExistsBefore: false,
+      emailExistsAfter: false,
       indexName: 'email_1',
       code: 11000,
     })
@@ -268,7 +300,8 @@ describe('Authentication API', () => {
       'code',
       'collectionName',
       'databaseName',
-      'emailExists',
+      'emailExistsAfter',
+      'emailExistsBefore',
       'indexName',
     ])
   })
@@ -340,12 +373,12 @@ describe('Authentication API', () => {
   })
 
   test('returns a server error when the normalized email lookup fails', async () => {
-    const originalExists = User.exists
+    const originalIndexes = User.collection.indexes
     const originalCreate = User.create
     const originalError = console.error
     let createCalled = false
     console.error = () => {}
-    User.exists = async () => {
+    User.collection.indexes = async () => {
       const error = new Error('database connection unavailable')
       error.name = 'MongoNetworkError'
       error.code = 'ECONNRESET'
@@ -363,7 +396,7 @@ describe('Authentication API', () => {
       assert.deepEqual(response.body, { error: 'Internal server error' })
       assert.equal(createCalled, false)
     } finally {
-      User.exists = originalExists
+      User.collection.indexes = originalIndexes
       User.create = originalCreate
       console.error = originalError
     }
