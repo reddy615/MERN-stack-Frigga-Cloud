@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import useDialogAccessibility from '../../hooks/useDialogAccessibility'
 import { getApiErrorMessage } from '../../services/api'
 
@@ -183,6 +184,18 @@ function TaskFormModal({
               </select>
               {errors.projectId && (
                 <p role="alert" className="mt-1 text-sm text-red-600">{errors.projectId}</p>
+              )}
+              {projects.length === 0 && (
+                <p className="mt-2 text-sm text-slate-600">
+                  Create a project before adding tasks.{' '}
+                  <Link
+                    className="font-medium text-indigo-600 hover:text-indigo-700"
+                    to="/projects"
+                    onClick={onClose}
+                  >
+                    Go to projects
+                  </Link>
+                </p>
               )}
             </div>
           )}

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import TasksPage from '../pages/TasksPage'
@@ -83,10 +83,18 @@ describe('Tasks page', () => {
     )
 
     await waitFor(() => {
-      expect(api.createTask).toHaveBeenCalled()
+      expect(api.createTask).toHaveBeenCalledWith(
+        'project-1',
+        expect.objectContaining({ title: 'Alpha Task' }),
+      )
     })
 
     await screen.findByRole('heading', { name: 'Alpha Task' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Task created successfully')
+    expect(api.getTasks).toHaveBeenLastCalledWith(
+      'project-1',
+      expect.objectContaining({ search: '', status: '', priority: '' }),
+    )
     await user.click(screen.getByText('Actions'))
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     await user.clear(screen.getByLabelText('Task title'))
@@ -136,6 +144,106 @@ describe('Tasks page', () => {
     renderWithRouter(<TasksPage />, { authenticated: true })
 
     expect(await screen.findByRole('heading', { name: 'Create a project first' })).toBeInTheDocument()
+  })
+
+  test('opens the create form without projects and validates the missing project', async () => {
+    const user = userEvent.setup()
+    api.getProjects.mockResolvedValueOnce([])
+    renderWithRouter(<TasksPage />, { authenticated: true })
+
+    const createButton = await screen.findByRole('button', { name: 'Create task' })
+    expect(createButton).toBeEnabled()
+    await user.click(createButton)
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText('Create a project before adding tasks.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to projects' })).toHaveAttribute('href', '/projects')
+
+    await user.click(screen.getAllByRole('button', { name: 'Create task', exact: true }).at(-1))
+    const validationMessages = within(screen.getByRole('dialog'))
+      .getAllByRole('alert')
+      .map((alert) => alert.textContent)
+    expect(validationMessages).toEqual(
+      expect.arrayContaining(['Task title is required', 'Select a project']),
+    )
+
+    await user.type(screen.getByLabelText('Task title'), 'Task without project')
+    await user.click(screen.getAllByRole('button', { name: 'Create task', exact: true }).at(-1))
+
+    expect(await within(screen.getByRole('dialog')).findByRole('alert'))
+      .toHaveTextContent('Select a project')
+    expect(api.createTask).not.toHaveBeenCalled()
+  })
+
+  test('refreshes tasks for the project selected in the create form', async () => {
+    const user = userEvent.setup()
+    const secondProject = { _id: 'project-2', name: 'Project Two' }
+    api.getProjects.mockResolvedValue([project, secondProject])
+    api.getTasks.mockResolvedValue([])
+    api.createTask.mockResolvedValue({ ...task, project: secondProject._id })
+    renderWithRouter(<TasksPage />, { authenticated: true })
+
+    await user.click(await screen.findByRole('button', { name: 'Create task' }))
+    await user.selectOptions(
+      within(screen.getByRole('dialog')).getByLabelText('Project'),
+      secondProject._id,
+    )
+    await user.type(screen.getByLabelText('Task title'), 'Task in project two')
+    await user.click(screen.getAllByRole('button', { name: 'Create task', exact: true }).at(-1))
+
+    await waitFor(() => {
+      expect(api.createTask).toHaveBeenCalledWith(
+        secondProject._id,
+        expect.objectContaining({ title: 'Task in project two' }),
+      )
+      expect(api.getTasks).toHaveBeenLastCalledWith(
+        secondProject._id,
+        expect.objectContaining({ search: '', status: '', priority: '' }),
+      )
+    })
+  })
+
+  test('prevents duplicate submissions while task creation is in progress', async () => {
+    const user = userEvent.setup()
+    let resolveCreate
+    api.getProjects.mockResolvedValue([project])
+    api.getTasks.mockResolvedValue([])
+    api.createTask.mockReturnValue(
+      new Promise((resolve) => {
+        resolveCreate = resolve
+      }),
+    )
+    renderWithRouter(<TasksPage />, { authenticated: true })
+
+    await user.click(await screen.findByRole('button', { name: 'Create task' }))
+    await user.type(screen.getByLabelText('Task title'), 'One submission')
+    await user.click(screen.getAllByRole('button', { name: 'Create task', exact: true }).at(-1))
+
+    const savingButton = await screen.findByRole('button', { name: 'Saving...' })
+    expect(savingButton).toBeDisabled()
+    await user.click(savingButton)
+    expect(api.createTask).toHaveBeenCalledTimes(1)
+
+    resolveCreate(task)
+    expect(await screen.findByRole('status')).toHaveTextContent('Task created successfully')
+  })
+
+  test('shows API errors and keeps the create form open', async () => {
+    const user = userEvent.setup()
+    api.getProjects.mockResolvedValue([project])
+    api.getTasks.mockResolvedValue([])
+    api.createTask.mockRejectedValue({
+      response: { data: { error: 'Task creation failed' } },
+    })
+    renderWithRouter(<TasksPage />, { authenticated: true })
+
+    await user.click(await screen.findByRole('button', { name: 'Create task' }))
+    await user.type(screen.getByLabelText('Task title'), 'Failed task')
+    await user.click(screen.getAllByRole('button', { name: 'Create task', exact: true }).at(-1))
+
+    expect(await within(screen.getByRole('dialog')).findByRole('alert'))
+      .toHaveTextContent('Task creation failed')
+    expect(api.createTask).toHaveBeenCalledTimes(1)
   })
 
   test('renders no-task state', async () => {

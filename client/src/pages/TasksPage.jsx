@@ -77,8 +77,8 @@ function TasksPage() {
     loadProjects()
   }, [loadProjects])
 
-  const loadTasks = useCallback(async () => {
-    if (!selectedProjectId) {
+  const loadTasks = useCallback(async (projectId = selectedProjectId) => {
+    if (!projectId) {
       setTasks([])
       setLoadingTasks(false)
       return
@@ -88,7 +88,7 @@ function TasksPage() {
     setError('')
 
     try {
-      const response = await getTasks(selectedProjectId, {
+      const response = await getTasks(projectId, {
         search: debouncedSearch,
         status,
         priority,
@@ -145,12 +145,13 @@ function TasksPage() {
           priority: values.priority,
           dueDate: values.dueDate,
         })
+        setSelectedProjectId(values.projectId)
         setNotice('Task created successfully')
       }
 
       setFormOpen(false)
       setFormTask(null)
-      await loadTasks()
+      await loadTasks(formTask ? selectedProjectId : values.projectId)
     } catch (requestError) {
       if (await handleUnauthorized(requestError)) {
         return
@@ -196,7 +197,7 @@ function TasksPage() {
         <button
           type="button"
           onClick={openCreate}
-          disabled={noProjects}
+          disabled={loadingProjects}
           className="rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Create task

@@ -670,7 +670,7 @@ describe('Project API', () => {
 describe('Task API', () => {
   test('creates, lists, gets, updates, and deletes a task', async () => {
     const email = uniqueEmail('task-crud')
-    const { token } = await createAuthenticatedUser(email)
+    const { token, user } = await createAuthenticatedUser(email)
     const project = await createProject(token, { name: 'Task Project' })
 
     const created = await createTask(token, project.body.project._id, {
@@ -685,6 +685,10 @@ describe('Task API', () => {
     assert.equal(created.status, 201)
     assert.equal(created.body.task.title, 'Task One')
     assert.equal(created.body.task.project, project.body.project._id)
+    const persistedTask = await Task.findById(created.body.task._id)
+    assert.ok(persistedTask)
+    assert.equal(persistedTask.project.toString(), project.body.project._id)
+    assert.equal(persistedTask.owner.toString(), user._id)
 
     const listed = await request(app)
       .get(`/api/projects/${project.body.project._id}/tasks`)
@@ -778,6 +782,9 @@ describe('Task API', () => {
     })
     const missingAuth = await request(app)
       .get(`/api/projects/${project.body.project._id}/tasks`)
+    const unauthenticatedCreate = await request(app)
+      .post(`/api/projects/${project.body.project._id}/tasks`)
+      .send({ title: 'No auth' })
 
     assert.equal(invalidProjectId.status, 400)
     assert.equal(invalidTaskId.status, 400)
@@ -786,6 +793,8 @@ describe('Task API', () => {
     assert.equal(invalidPriority.status, 400)
     assert.equal(invalidDueDate.status, 400)
     assert.equal(missingAuth.status, 401)
+    assert.equal(unauthenticatedCreate.status, 401)
+    assert.equal(await Task.countDocuments({ title: 'No auth' }), 0)
   })
 
   test('isolates task access and project ownership between users', async () => {
